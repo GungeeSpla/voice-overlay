@@ -2,6 +2,7 @@
 import path from 'node:path';
 import { Auth } from './auth.js';
 import { BUILTIN_CLIENT_ID } from './config.js';
+import { Fonts } from './fonts.js';
 import { createServer } from './server.js';
 import { Settings } from './settings.js';
 import { overlayMembers, settingsState } from './view.js';
@@ -26,7 +27,10 @@ export function createApp({
     onChange: () => web.broadcast(),
   });
 
+  const fonts = new Fonts({ dir: path.join(dataDir, 'fonts'), fetch });
+
   const web = createServer({
+    readFont: (name) => fonts.read(name),
     streams: {
       '/events': () => overlayMembers(watcher.sessions, settings.values),
       '/settings/events': () => ({

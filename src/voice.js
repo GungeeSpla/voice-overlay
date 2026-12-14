@@ -115,8 +115,9 @@ export class VoiceWatcher {
     Object.assign(this, { auth, pipePaths, onChange, pollMs });
   }
 
+  /** 接続口の番号順 */
   get sessions() {
-    return [...this.#sessions.values()];
+    return this.pipePaths.map((pipePath) => this.#sessions.get(pipePath)).filter(Boolean);
   }
 
   /** 今のつながりを捨てて、指定のアプリとしてつなぎ直す。空なら何もつながない */

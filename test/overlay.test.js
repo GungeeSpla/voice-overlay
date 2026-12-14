@@ -73,7 +73,7 @@ async function setup(t, { discords, settings, fetch = okFetch, builtinClientId =
     request,
     settings: watch('/settings/events'),
     overlay,
-    names: () => overlay.data?.map((m) => m.name).join(),
+    names: () => overlay.data?.map((m) => m.name).sort((a, b) => a.localeCompare(b, 'ja')).join(),
     post: (url, body = {}) => request('POST', url, {
       headers: { origin: `http://127.0.0.1:${port}` },
       body: JSON.stringify(body),
@@ -234,4 +234,51 @@ test('外部のサイトからは読めず、設定も変えられない', async
   assert.equal(await request('POST', '/api/settings', { body: '{"showAllServers":true}' }), 403);
   assert.equal(await post('/api/settings', { port: 1 }), 400); // 画面から変えられない項目
   assert.equal(await request('GET', '/settings'), 200);
+});
+
+test('StreamKit と同じ材料をページに渡す', async (t) => {
+  const { app, fakes: [discord], overlay, request } = await setup(t, {
+    settings: { showAllServers: true },
+    discords: [{
+      user: { id: ID(51), username: 'me' },
+      channels: { a: { name: 'a', guild_id: null, voice_states: [
+        { ...person(ID(51), ''), user: { id: ID(51), username: 'me', global_name: '別の名前', avatar: 'abc', discriminator: '7' } },
+        { ...person(ID(1), 'いぬ'), voice_state: { mute: true, deaf: false, self_mute: false, self_deaf: true } },
+      ] } },
+    }],
+  });
+  discord.selected = 'a';
+  await discord.listen();
+  app.start();
+  await until(() => overlay.data?.length === 2);
+  assert.deepEqual(overlay.data, [
+    { id: ID(51), name: 'me', avatar: 'abc', discriminator: '7', owner: true, speaking: false, mute: false, deaf: false, self_mute: false, self_deaf: false },
+    { id: ID(1), name: 'いぬ', avatar: null, discriminator: '0', owner: false, speaking: false, mute: true, deaf: false, self_mute: false, self_deaf: true },
+  ]);
+  assert.equal(await request('GET', '/?text_size=20&hide_names=true'), 200);
+});
+
+test('フォントは StreamKit から一度だけ取得し、取れなくても止まらない', async (t) => {
+  const requested = [];
+  const pages = {
+    '/overlay': '<link href="/static/css/main.1.css" rel="stylesheet">',
+    '/static/css/main.1.css': '@font-face{font-family:gg sans;font-style:normal;font-weight:600;src:url(/static/media/a.1.woff2) format("woff2")}',
+    '/static/media/a.1.woff2': 'wOF2 data',
+  };
+  let online = false;
+  const { request } = await setup(t, {
+    discords: [],
+    fetch: async (url) => {
+      if (!online) throw new TypeError('fetch failed');
+      const { pathname } = new URL(url);
+      requested.push(pathname);
+      return new Response(pages[pathname]);
+    },
+  });
+  assert.equal(await request('GET', '/fonts/600-normal.woff2'), 502);
+  online = true;
+  assert.equal(await request('GET', '/fonts/600-normal.woff2'), 200);
+  assert.equal(await request('GET', '/fonts/600-normal.woff2'), 200);
+  assert.deepEqual(requested, Object.keys(pages));
+  assert.equal(await request('GET', '/fonts/..%2Ftokens.woff2'), 404);
 });

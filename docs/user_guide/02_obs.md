@@ -21,7 +21,17 @@
 
 ## StreamKit から乗り換えるとき
 
-今のブラウザソースの URL を、voice-overlay の URL に置き換えるだけです。参加者の見た目を変えるカスタム CSS は、多くの場合そのまま使えます。
+1. 今のブラウザソースの URL から、`?` より後ろをコピーしておきます。
+2. URL を voice-overlay のものに置き換え、コピーした部分を後ろに付けます。
+
+   ```
+   変更前  https://streamkit.discord.com/overlay/voice/1234/5678?icon=true&text_size=20&small_avatars=true
+   変更後  http://localhost:4780/?icon=true&text_size=20&small_avatars=true
+   ```
+
+**カスタム CSS は変えなくて大丈夫です。** HTML の作り・クラス名・初めの見た目を、StreamKit と同じにしてあります。StreamKit の画面で選んだ文字の大きさや色なども、`?` より後ろを付ければそのまま引き継がれます。
+
+違いは1つだけです。設定画面の「映さない人」で選んだ人は、隠れるのではなく、並びから外れます。`:nth-child(2)` のように**順番で**人を指定している CSS は、数え方がずれることがあります。
 
 ## 見た目を変える
 
@@ -51,8 +61,10 @@
 **文字を大きくする**
 
 ```css
-.voice_username span { font-size: 20px; }
+.voice_username span { font-size: 20px !important; }
 ```
+
+文字の大きさ・色・背景を CSS で変えるときは、StreamKit と同じく `!important` が要ります。
 
 特定の人を隠すのに CSS は要りません。設定画面の「映さない人」で選べます。
 

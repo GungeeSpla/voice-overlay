@@ -3,7 +3,7 @@ import net from 'node:net';
 
 export const person = (id, nick) => ({
   nick,
-  user: { id, username: nick, avatar: null },
+  user: { id, username: nick, avatar: null, discriminator: '0' },
   voice_state: { mute: false, deaf: false, self_mute: false, self_deaf: false },
 });
 

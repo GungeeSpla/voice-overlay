@@ -53,4 +53,5 @@ gh release create v0.1.0 dist/voice-overlay.exe dist/NODE_LICENSE.txt
 - [ ] `package.json` の `version` を上げた
 - [ ] 実際の Discord で、つなぐ・通話を移る・抜ける、を試した
 - [ ] 通常版と PTB 版の両方で試した
+- [ ] `node tools/dev/compare.js` で、StreamKit と表示が一致した
 - [ ] App Testers に登録した別のアカウントで試した

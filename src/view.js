@@ -1,29 +1,35 @@
 // 通話の状態と設定から、画面に出す内容を組み立てる
 const DM = { id: 'dm', name: 'DM・グループ通話' };
 
-const nameOf = (state) => state.nick || state.user.global_name || state.user.username;
+const nameOf = (state) => state.nick || state.user.username;
 const byName = (a, b) => a.name.localeCompare(b.name, 'ja');
 
 const isAllowed = (settings, channel) =>
   settings.showAllServers || settings.allowedServers.includes(channel.serverId);
 
-/** 配信に映す参加者。複数の Discord が同時に通話中なら、後から入ったほう */
+/**
+ * 配信に映す参加者。複数の Discord が別々の通話にいるなら、後から入ったほう。
+ * 同じ通話にいるなら、StreamKit がつながるのと同じ、接続口の番号が小さいほうから見たもの
+ */
 export function overlayMembers(sessions, settings) {
-  const active = sessions
-    .filter((session) => session.channel && isAllowed(settings, session.channel))
-    .sort((a, b) => b.joinedAt - a.joinedAt)[0];
-  if (!active) return [];
+  const candidates = sessions.filter((session) => session.channel && isAllowed(settings, session.channel));
+  if (!candidates.length) return [];
+  const latest = candidates.reduce((a, b) => (b.joinedAt > a.joinedAt ? b : a));
+  const active = candidates.find((session) => session.channel.id === latest.channel.id);
   return [...active.members.values()]
     .filter((state) => !Object.hasOwn(settings.hiddenUsers, state.user.id))
-    .map((state) => ({
-      id: state.user.id,
-      name: nameOf(state),
-      avatar: state.user.avatar,
-      speaking: active.speaking.has(state.user.id),
-      mute: state.voice_state.mute || state.voice_state.self_mute,
-      deaf: state.voice_state.deaf || state.voice_state.self_deaf,
-    }))
-    .sort(byName);
+    .map(({ nick, user, voice_state: voice }) => ({
+      id: user.id,
+      name: nick || user.username,
+      avatar: user.avatar,
+      discriminator: user.discriminator,
+      owner: user.id === active.user.id,
+      speaking: active.speaking.has(user.id),
+      mute: voice.mute,
+      deaf: voice.deaf,
+      self_mute: voice.self_mute,
+      self_deaf: voice.self_deaf,
+    }));
 }
 
 /** 設定画面に出す内容 */

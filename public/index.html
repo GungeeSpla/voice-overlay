@@ -1,62 +1,47 @@
 <!doctype html>
-<html lang="ja">
+<html lang="en">
+<!--
+  StreamKit の通話オーバーレイ (https://streamkit.discord.com/overlay/voice/...) と同じ要素・クラス名・初期の見た目にしてある。
+  StreamKit 用のカスタム CSS と URL の指定をそのまま使えるようにするためなので、変えるときは tools/dev/compare.js で比べること
+-->
+<head>
 <meta charset="utf-8">
 <title>voice-overlay</title>
 <style>
-  /* クラス名と見た目は StreamKit に合わせてある。StreamKit 用のカスタム CSS がそのまま効く */
-  body { margin: 0; font-family: "gg sans", "Noto Sans JP", "Yu Gothic UI", sans-serif; }
-  .Voice_voiceContainer__adk9M { color: #fff; font-size: 16px; font-weight: 600; line-height: 19px; }
-  .Voice_voiceStates__a121W { list-style-type: none; padding-left: 15px; }
-  .Voice_voiceState__OCoZh { height: 50px; margin-bottom: 8px; }
-  .Voice_avatar__htiqH { border: 3px solid transparent; border-radius: 50%; float: left; height: 50px; margin-right: 8px; width: 50px; }
-  .Voice_avatarSpeaking__lE\+4m { border-color: #3ba53b; }
-  .Voice_user__8fGwX { padding-top: 18px; }
-  .Voice_name__TALd9 { background-color: rgba(30, 33, 36, .95); border-radius: 3px; font-size: 14px; padding: 4px 6px; }
+@font-face { font-family: "gg sans"; font-style: normal; font-weight: 400; src: url(/fonts/400-normal.woff2) format("woff2"); }
+@font-face { font-family: "gg sans"; font-style: italic; font-weight: 400; src: url(/fonts/400-italic.woff2) format("woff2"); }
+@font-face { font-family: "gg sans"; font-style: normal; font-weight: 500; src: url(/fonts/500-normal.woff2) format("woff2"); }
+@font-face { font-family: "gg sans"; font-style: italic; font-weight: 500; src: url(/fonts/500-italic.woff2) format("woff2"); }
+@font-face { font-family: "gg sans"; font-style: normal; font-weight: 600; src: url(/fonts/600-normal.woff2) format("woff2"); }
+@font-face { font-family: "gg sans"; font-style: italic; font-weight: 600; src: url(/fonts/600-italic.woff2) format("woff2"); }
+@font-face { font-family: "gg sans"; font-style: normal; font-weight: 700; src: url(/fonts/700-normal.woff2) format("woff2"); }
+@font-face { font-family: "gg sans"; font-style: italic; font-weight: 700; src: url(/fonts/700-italic.woff2) format("woff2"); }
+@font-face { font-family: "gg sans"; font-style: normal; font-weight: 800; src: url(/fonts/800-normal.woff2) format("woff2"); }
+@font-face { font-family: "gg sans"; font-style: italic; font-weight: 800; src: url(/fonts/800-italic.woff2) format("woff2"); }
+:root {
+  --font-primary: "gg sans", "Noto Sans", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --brand: #5865f2;
+  --brand-dark: #4957f1;
+  --grey-1: #99aab5;
+  --grey-3: #737f8d;
+  --grey-6: #4f545c;
+  --guilds-grey: #1e2124;
+  --status-grey: #604f56;
+  --status-green: #3ba53b;
+}
+body { background-color: initial; font-family: var(--font-primary), sans-serif; margin: 0; }
+.Voice_voiceContainer__adk9M { color: #fff; font-family: gg sans; font-size: 16px; font-weight: 600; line-height: 19px; }
+.Voice_voiceStates__a121W { list-style-type: none; padding-left: 15px; }
+.Voice_voiceState__OCoZh { height: 50px; margin-bottom: 8px; }
+.Voice_avatar__htiqH { border: 3px solid transparent; border-radius: 50%; float: left; height: 50px; margin-right: 8px; width: 50px; }
+.Voice_avatarSpeaking__lE\+4m { border-color: var(--status-green); }
+.Voice_user__8fGwX { padding-top: 18px; }
+.Voice_name__TALd9 { background-color: var(--guilds-grey); border-radius: 3px; padding: 4px 6px; }
+.Voice_smallAvatar__tPOas { height: 40px; }
+.Voice_smallAvatarAvatar__gX9I5 { height: 40px; width: 40px; }
+.Voice_smallAvatarUser__pIEbt { padding-top: 12px; }
 </style>
-<div class="Voice_voiceContainer__adk9M voice_container">
-  <ul class="Voice_voiceStates__a121W voice_states"></ul>
-</div>
-<script>
-  const list = document.querySelector('ul');
-  const rows = new Map();
-
-  function avatarUrl({ id, avatar }) {
-    return avatar
-      ? `https://cdn.discordapp.com/avatars/${id}/${avatar}.png?size=128`
-      : `https://cdn.discordapp.com/embed/avatars/${(BigInt(id) >> 22n) % 6n}.png`;
-  }
-
-  function createRow(id) {
-    const li = document.createElement('li');
-    li.dataset.userid = id;
-    li.innerHTML = '<img alt=""><div class="Voice_user__8fGwX voice_username"><span class="Voice_name__TALd9"></span></div>';
-    rows.set(id, li);
-    return li;
-  }
-
-  function render(members) {
-    const ids = new Set(members.map((m) => m.id));
-    for (const [id, li] of rows) {
-      if (!ids.has(id)) { li.remove(); rows.delete(id); }
-    }
-    members.forEach((m, i) => {
-      const li = rows.get(m.id) ?? createRow(m.id);
-      li.className = 'Voice_voiceState__OCoZh voice_state';
-      li.classList.toggle('wrapper_speaking', m.speaking);
-      li.classList.toggle('self_mute', m.mute);
-      li.classList.toggle('self_deaf', m.deaf);
-      const img = li.querySelector('img');
-      img.className = 'Voice_avatar__htiqH voice_avatar';
-      img.classList.toggle('Voice_avatarSpeaking__lE+4m', m.speaking);
-      const src = avatarUrl(m);
-      if (img.src !== src) img.src = src; // 発話のたびに読み直さない
-      li.querySelector('span').textContent = m.name;
-      if (list.children[i] !== li) list.insertBefore(li, list.children[i] ?? null);
-    });
-  }
-
-  const events = new EventSource('/events');
-  events.onmessage = (e) => render(JSON.parse(e.data));
-  events.onerror = () => render([]); // 切れている間は古い参加者を残さない。再接続は自動
-</script>
+<script type="module" src="/overlay.js"></script>
+</head>
+<body><noscript>You need to enable JavaScript to run this app.</noscript><div id="root"><div class="Voice_voiceContainer__adk9M voice_container"><ul class="Voice_voiceStates__a121W voice_states"></ul></div></div></body>
 </html>
