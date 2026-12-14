@@ -1,32 +1,21 @@
 # voice-overlay
 
-今入っている Discord の通話の参加者を、固定の URL で OBS に表示します。サーバーやチャンネルを移っても自動で追従します。
+Discord で今入っている通話の参加者を、OBS の配信画面に映す Windows 用のアプリです。
 
-通常版と PTB 版を同時に見ます。両方で通話中のときは、後から入ったほうを表示します。
+![話している人のアイコンに緑の枠が付く](docs/user_guide/images/overlay.png)
 
-## 準備 (初回のみ)
+- OBS に入れる URL は1つだけ。サーバーやチャンネルを移っても、自動で切り替わります
+- 通常版の Discord と PTB 版を同時に使っていても動きます。両方で通話中なら、後から入ったほうを映します
+- 映すサーバーと、映さない人 (サブ PC など) を選べます
+- 音声は扱いません。通話の情報は、この PC の中だけで使います
 
-1. https://discord.com/developers/applications で「New Application」を作る (Bot の追加は不要)
-2. OAuth2 ページで Client ID と Client Secret を控え、Redirects に `http://localhost` を追加して保存する
-3. `.env.example` を `.env` にコピーし、Client ID と Client Secret を書き込む
+## 使いたい人へ
 
-## 使い方
+1. [導入](docs/user_guide/01_setup.md)
+2. [OBS に映す](docs/user_guide/02_obs.md)
+3. [困ったとき](docs/user_guide/03_troubleshooting.md)
 
-```
-npm start
-```
+## 配る人・開発する人へ
 
-- 初回は Discord ごとに確認画面が出るので「認証」を押す。断ったときは本ツールを起動し直すとまた出る
-- OBS のブラウザソースの URL を `http://localhost:4780/` にする
-- クラス名と `data-userid` は StreamKit と同じなので、StreamKit 用のカスタム CSS が使える
-
-## 注意
-
-- 参加しているすべてのサーバーの通話が対象。配信中に別の通話へ入ると、その参加者も映る
-- `.env` と `tokens.json` は秘密の情報なので、人に渡さない
-
-## テスト
-
-```
-npm test
-```
+- [配布の手引き](docs/maintainer_guide/distribution.md)
+- [開発の手引き](docs/maintainer_guide/development.md)

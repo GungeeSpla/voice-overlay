@@ -1,4 +1,5 @@
-// 起動中の Discord (通常版・PTB など) をすべて見て、今いる通話の参加者をまとめる
+// 起動中の Discord (通常版・PTB など) をすべて見て、それぞれが今いる通話をまとめる
+import { log } from './log.js';
 import { RpcClient } from './rpc.js';
 
 const CHANNEL_EVENTS = [
@@ -11,28 +12,44 @@ const CHANNEL_EVENTS = [
 
 /** Discord クライアント1つ分 */
 class Session {
-  channel = null;
+  status = 'connecting'; // connecting | authorizing | connected | error
+  error = null;
+  user = null;
+  servers = new Map(); // サーバー ID -> 名前
+  channel = null; // { id, name, serverId }。DM やグループ通話の serverId は 'dm'
   joinedAt = 0;
   members = new Map();
   speaking = new Set();
   #queue = Promise.resolve();
 
-  constructor(rpc, onChange) {
-    this.rpc = rpc;
+  constructor(onChange) {
     this.onChange = onChange;
-    rpc.onDispatch = (evt, data) => this.#onDispatch(evt, data);
+    this.rpc = new RpcClient();
+    this.rpc.onDispatch = (evt, data) => this.#onDispatch(evt, data);
+  }
+
+  setStatus(status, error = null) {
+    this.status = status;
+    this.error = error;
+    this.onChange();
   }
 
   async start() {
+    await this.#loadServers();
     await this.rpc.request('SUBSCRIBE', {}, 'VOICE_CHANNEL_SELECT');
     const selected = await this.rpc.request('GET_SELECTED_VOICE_CHANNEL');
     await this.#switchTo(selected?.id ?? null);
   }
 
+  async #loadServers() {
+    const { guilds } = await this.rpc.request('GET_GUILDS');
+    this.servers = new Map(guilds.map((guild) => [guild.id, guild.name]));
+  }
+
   // 続けて移動しても混ざらないように、切り替えは順番に処理する
   #switchTo(channelId) {
     const run = this.#queue.then(() => this.#switch(channelId));
-    this.#queue = run.catch((error) => console.error(error.message));
+    this.#queue = run.catch((error) => log(`通話を切り替えられません: ${error.message}`));
     return run;
   }
 
@@ -49,10 +66,11 @@ class Session {
     // 取得中の入退室を落とさないように、先に購読する
     await this.#each('SUBSCRIBE', channelId);
     const channel = await this.rpc.request('GET_CHANNEL', { channel_id: channelId });
+    const serverId = channel.guild_id ?? 'dm';
+    if (serverId !== 'dm' && !this.servers.has(serverId)) await this.#loadServers(); // 起動後に入ったサーバー
     this.members = new Map(channel.voice_states.map((state) => [state.user.id, state]));
-    this.channel = { id: channel.id, name: channel.name };
+    this.channel = { id: channel.id, name: channel.name, serverId };
     this.joinedAt = Date.now();
-    console.log(`通話: ${channel.name}`);
     this.onChange();
   }
 
@@ -89,39 +107,33 @@ class Session {
 }
 
 export class VoiceWatcher {
-  #sessions = new Map(); // 接続口 -> Session (接続処理中と、認証を断られたものは null)
+  #sessions = new Map(); // 接続口 -> Session
   #timer = null;
+  #clientId = '';
 
   constructor({ auth, pipePaths, onChange, pollMs = 3000 }) {
     Object.assign(this, { auth, pipePaths, onChange, pollMs });
   }
 
-  start() {
+  get sessions() {
+    return [...this.#sessions.values()];
+  }
+
+  /** 今のつながりを捨てて、指定のアプリとしてつなぎ直す。空なら何もつながない */
+  restart(clientId) {
+    this.stop();
+    this.#clientId = clientId;
+    this.onChange();
+    if (!clientId) return;
     this.#poll();
     this.#timer = setInterval(() => this.#poll(), this.pollMs);
   }
 
   stop() {
     clearInterval(this.#timer);
-    for (const session of this.#sessions.values()) session?.rpc.close();
-  }
-
-  /** 表示する参加者。2つの Discord が同時に通話中なら、後から入ったほう */
-  members() {
-    const active = [...this.#sessions.values()]
-      .filter((session) => session?.channel)
-      .sort((a, b) => b.joinedAt - a.joinedAt)[0];
-    if (!active) return [];
-    return [...active.members.values()]
-      .map((state) => ({
-        id: state.user.id,
-        name: state.nick || state.user.global_name || state.user.username,
-        avatar: state.user.avatar,
-        speaking: active.speaking.has(state.user.id),
-        mute: state.voice_state.mute || state.voice_state.self_mute,
-        deaf: state.voice_state.deaf || state.voice_state.self_deaf,
-      }))
-      .sort((a, b) => a.name.localeCompare(b.name));
+    const sessions = this.sessions;
+    this.#sessions.clear();
+    for (const session of sessions) session.rpc.close();
   }
 
   #poll() {
@@ -131,28 +143,43 @@ export class VoiceWatcher {
   }
 
   async #open(pipePath) {
-    this.#sessions.set(pipePath, null);
-    const rpc = new RpcClient();
-    rpc.onClose = () => {
-      this.#sessions.delete(pipePath);
+    const clientId = this.#clientId;
+    const session = new Session(this.onChange);
+    this.#sessions.set(pipePath, session);
+    const forget = () => {
+      if (this.#sessions.get(pipePath) === session) this.#sessions.delete(pipePath);
       this.onChange();
     };
+    session.rpc.onClose = () => {
+      // 断られて閉じたものは、理由を設定画面に出すために残す
+      if (session.status !== 'error') forget();
+    };
     try {
-      const ready = await rpc.connect(pipePath, this.auth.clientId);
+      const ready = await session.rpc.connect(pipePath, clientId);
       if (!ready) {
-        this.#sessions.delete(pipePath);
+        // Discord が起動していない。何も変わっていないので知らせない
+        if (this.#sessions.get(pipePath) === session) this.#sessions.delete(pipePath);
         return;
       }
-      await this.auth.authenticate(rpc, ready.user.id);
-      console.log(`接続: ${ready.user.global_name || ready.user.username}`);
-      const session = new Session(rpc, this.onChange);
-      this.#sessions.set(pipePath, session);
+      session.user = {
+        id: ready.user.id,
+        name: ready.user.global_name || ready.user.username,
+      };
+      session.onChange();
+      await this.auth.authenticate(session.rpc, clientId, session.user.id, () => session.setStatus('authorizing'));
+      session.setStatus('connected');
+      log('Discord に接続しました');
       await session.start();
     } catch (error) {
-      console.error(`${pipePath}: ${error.message}`);
-      // 閉じると次の確認でつなぎ直す。それ以外の失敗は、確認画面を何度も出さないよう
-      // この Discord か本ツールを再起動するまで再試行しない
-      if (error.offline) rpc.close();
+      if (this.#sessions.get(pipePath) !== session) return; // 切断やつなぎ直しで、すでに不要
+      log(`Discord に接続できません: ${error.message}`);
+      if (error.offline) {
+        session.rpc.close(); // 次の確認でつなぎ直す
+      } else {
+        // 確認画面を何度も出さないよう、自動では再試行しない
+        session.setStatus('error', error.message);
+        session.rpc.onClose = error.rejected ? () => {} : forget; // Discord を再起動したら、つなぎ直す
+      }
     }
   }
 }

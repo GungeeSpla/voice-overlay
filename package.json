@@ -1,12 +1,19 @@
 {
   "name": "voice-overlay",
-  "version": "1.0.0",
+  "version": "0.1.0",
   "private": true,
   "description": "今入っている Discord の通話の参加者を、固定の URL で OBS に表示する",
   "type": "module",
-  "engines": { "node": ">=24" },
+  "engines": {
+    "node": ">=24"
+  },
   "scripts": {
-    "start": "node --env-file=.env src/main.js",
-    "test": "node --test"
+    "start": "node src/main.js",
+    "test": "node --test test/*.test.js",
+    "build": "node tools/build.js"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "postject": "^1.0.0-alpha.6"
   }
 }

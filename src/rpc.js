@@ -15,12 +15,13 @@ export class RpcClient {
   /** 接続して READY のデータを返す。接続口がなければ null */
   async connect(pipePath, clientId) {
     const socket = net.createConnection(pipePath);
+    this.#socket = socket; // つながる前でも close() で止められるようにする
     const opened = await new Promise((resolve) => {
       socket.once('connect', () => resolve(true));
       socket.once('error', () => resolve(false));
+      socket.once('close', () => resolve(false));
     });
-    if (!opened) return null;
-    this.#socket = socket;
+    if (!opened || socket.destroyed) return null;
     socket.on('error', () => {}); // 直後に close が来るので、そちらで扱う
     socket.on('data', (chunk) => this.#onData(chunk));
     socket.on('close', () => {
@@ -73,7 +74,10 @@ export class RpcClient {
   #onMessage(op, message) {
     if (op === OP.PING) return this.#write(OP.PONG, message);
     if (op === OP.CLOSE) {
-      this.#fail(new Error(`Discord が接続を閉じました: ${message.code} ${message.message}`));
+      this.#fail(Object.assign(
+        new Error(`Discord が接続を断りました: ${message.code} ${message.message}`),
+        { rejected: true },
+      ));
       this.close();
       return;
     }

@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>voice-overlay の設定</title>
+<style>
+  :root { color-scheme: light dark; --line: light-dark(#d9dce0, #3a3d42); --sub: light-dark(#5c6370, #a3a8b0); --bad: light-dark(#b3261e, #ff9b92); }
+  * { box-sizing: border-box; }
+  body { margin: 0 auto; max-width: 640px; padding: 32px 20px 64px; font: 15px/1.7 "Yu Gothic UI", "Noto Sans JP", sans-serif; }
+  h1 { font-size: 20px; margin: 0 0 24px; }
+  h2 { font-size: 16px; margin: 0 0 8px; }
+  section { border-top: 1px solid var(--line); padding: 20px 0; }
+  p { margin: 0 0 8px; }
+  ul { list-style: none; margin: 0; padding: 0; }
+  li { padding: 4px 0; overflow-wrap: anywhere; }
+  label { display: inline-flex; gap: 8px; align-items: baseline; cursor: pointer; }
+  button, input[type=text] { font: inherit; border: 1px solid var(--line); border-radius: 6px; padding: 5px 12px; background: transparent; color: inherit; }
+  button { cursor: pointer; }
+  input[type=text] { width: 100%; max-width: 280px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 8px 0; }
+  .sub { color: var(--sub); }
+  .bad { color: var(--bad); }
+  .scroll { max-height: 260px; overflow-y: auto; border: 1px solid var(--line); border-radius: 6px; padding: 8px 12px; margin-top: 8px; }
+  [hidden] { display: none !important; }
+</style>
+<h1>voice-overlay の設定</h1>
+<p id="offline" class="bad" hidden>voice-overlay が起動していません。</p>
+
+<main>
+<section>
+  <h2>Discord との接続</h2>
+  <ul id="connections"></ul>
+  <div class="row"><button id="reconnect">つなぎ直す</button></div>
+  <details id="app">
+    <summary>自分の Discord アプリを使う</summary>
+    <form id="clientForm" class="row">
+      <input type="text" id="clientId" aria-label="Client ID" placeholder="Client ID" inputmode="numeric" autocomplete="off">
+      <button>保存</button>
+      <span id="clientError" class="bad" role="alert"></span>
+    </form>
+  </details>
+</section>
+
+<section>
+  <h2>OBS のブラウザソースに入れる URL</h2>
+  <div class="row"><input type="text" id="url" aria-label="URL" readonly><button id="copy">コピー</button></div>
+</section>
+
+<section>
+  <h2>映すサーバー</h2>
+  <ul>
+    <li><label><input type="radio" name="scope" value="some"> 選んだサーバーだけ</label></li>
+    <li><label><input type="radio" name="scope" value="all"> すべてのサーバー</label></li>
+  </ul>
+  <ul id="servers" class="scroll"></ul>
+</section>
+
+<section>
+  <h2>映さない人</h2>
+  <ul id="people"></ul>
+</section>
+
+<section>
+  <h2>起動</h2>
+  <p id="autostartRow"><label><input type="checkbox" id="autostart"> PC の起動時に自動で起動する</label></p>
+  <button id="quit">voice-overlay を終了する</button>
+</section>
+</main>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  let state;
+
+  async function post(path, body = {}) {
+    const response = await fetch(path, { method: 'POST', body: JSON.stringify(body) });
+    return response.ok;
+  }
+
+  function element(tag, { text, className, ...props } = {}, ...children) {
+    const el = Object.assign(document.createElement(tag), props);
+    if (text !== undefined) el.textContent = text;
+    if (className) el.className = className;
+    el.append(...children);
+    return el;
+  }
+
+  // 一覧を作り直しても、キーボード操作の位置を保つ
+  function replaceList(list, items) {
+    const focused = list.contains(document.activeElement) ? document.activeElement.dataset.id : null;
+    const top = list.scrollTop;
+    list.replaceChildren(...items);
+    list.scrollTop = top;
+    if (focused) list.querySelector(`[data-id="${focused}"]`)?.focus();
+  }
+
+  function checkRow(id, name, checked, onChange) {
+    const input = element('input', { type: 'checkbox', checked });
+    input.dataset.id = id;
+    input.onchange = () => onChange(input.checked);
+    return element('li', {}, element('label', {}, input, element('span', { text: name })));
+  }
+
+  const STATUS = {
+    connecting: '接続しています',
+    authorizing: 'Discord に出ている確認画面で「認証」を押してください',
+    connected: '接続済み',
+    error: '接続できません',
+  };
+
+  function connectionRow({ user, status, error, channel }) {
+    const li = element('li', {}, element('strong', { text: user ?? 'Discord' }), ` ${STATUS[status]}`);
+    if (error) li.append(element('div', { className: 'bad', text: error }));
+    if (status === 'connected') {
+      const row = element('div', { className: 'row' });
+      if (channel) {
+        row.append(element('span', { text: `通話中: ${channel.serverName ?? ''} / ${channel.name || '(名前なし)'}` }));
+        if (!channel.allowed) {
+          row.append(
+            element('span', { className: 'bad', text: '映していません' }),
+            element('button', { text: 'このサーバーを映す', onclick: () => allowServer(channel.serverId, true) }),
+          );
+        }
+      } else {
+        row.append(element('span', { className: 'sub', text: '通話に入っていません' }));
+      }
+      li.append(row);
+    }
+    return li;
+  }
+
+  function allowServer(id, allowed) {
+    // 今つながっていない Discord のサーバーは一覧に出ないが、その許可も残す
+    const others = state.allowedServers.filter((other) => other !== id);
+    post('/api/settings', { allowedServers: allowed ? [...others, id] : others });
+  }
+
+  function hidePerson(id, hidden) {
+    const people = state.people.filter((p) => (p.id === id ? hidden : p.hidden));
+    post('/api/settings', { hiddenUsers: Object.fromEntries(people.map((p) => [p.id, p.name])) });
+  }
+
+  function render() {
+    const needsClientId = !state.clientId && !state.hasBuiltinClientId;
+    $('connections').replaceChildren(...(
+      needsClientId ? [element('li', { className: 'bad', text: '先に、自分の Discord アプリの Client ID を入れてください。' })]
+        : state.connections.length ? state.connections.map(connectionRow)
+          : [element('li', { className: 'sub', text: 'Discord のデスクトップアプリを起動してください。' })]
+    ));
+    $('reconnect').hidden = needsClientId;
+    if (needsClientId || state.clientId) $('app').open = true;
+    if (document.activeElement !== $('clientId')) $('clientId').value = state.clientId;
+
+    document.querySelector(`[name=scope][value=${state.showAllServers ? 'all' : 'some'}]`).checked = true;
+    $('servers').hidden = state.showAllServers;
+    replaceList($('servers'), state.servers.map((s) => checkRow(s.id, s.name, s.allowed, (on) => allowServer(s.id, on))));
+    replaceList($('people'), state.people.length
+      ? state.people.map((p) => checkRow(p.id, p.name, p.hidden, (on) => hidePerson(p.id, on)))
+      : [element('li', { className: 'sub', text: '通話に入ると、参加者がここに出ます。' })]);
+
+    $('autostartRow').hidden = state.autostart === null;
+    $('autostart').checked = Boolean(state.autostart);
+  }
+
+  $('url').value = `${location.origin}/`;
+  $('copy').onclick = async () => {
+    await navigator.clipboard.writeText($('url').value);
+    $('copy').textContent = 'コピーしました';
+    setTimeout(() => { $('copy').textContent = 'コピー'; }, 1500);
+  };
+  $('reconnect').onclick = () => post('/api/reconnect');
+  $('clientForm').onsubmit = async (e) => {
+    e.preventDefault();
+    const ok = await post('/api/settings', { clientId: $('clientId').value.trim() });
+    $('clientError').textContent = ok ? '' : '数字だけの Client ID を入れてください。';
+  };
+  for (const radio of document.querySelectorAll('[name=scope]')) {
+    radio.onchange = () => post('/api/settings', { showAllServers: radio.value === 'all' });
+  }
+  $('autostart').onchange = () => post('/api/autostart', { enabled: $('autostart').checked });
+  $('quit').onclick = () => post('/api/quit');
+
+  const events = new EventSource('/settings/events');
+  events.onmessage = (e) => {
+    state = JSON.parse(e.data);
+    document.querySelector('main').hidden = false;
+    $('offline').hidden = true;
+    render();
+  };
+  events.onerror = () => {
+    document.querySelector('main').hidden = true;
+    $('offline').hidden = false;
+  };
+</script>
+</html>

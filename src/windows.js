@@ -1,0 +1,44 @@
+// Windows 固有の処理
+import { execFile, spawn } from 'node:child_process';
+import { promisify } from 'node:util';
+
+const run = promisify(execFile);
+const RUN_KEY = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run';
+const VALUE_NAME = 'voice-overlay';
+
+export function openInBrowser(url) {
+  spawn('rundll32', ['url.dll,FileProtocolHandler', url], { detached: true, stdio: 'ignore' }).unref();
+}
+
+export async function showError(message) {
+  const script = 'Add-Type -AssemblyName PresentationFramework;'
+    + "[void][System.Windows.MessageBox]::Show($env:VOICE_OVERLAY_MESSAGE, 'voice-overlay')";
+  await run('powershell', ['-NoProfile', '-Command', script], {
+    windowsHide: true,
+    env: { ...process.env, VOICE_OVERLAY_MESSAGE: message },
+  });
+}
+
+/** サインイン時の自動起動。exe の場所を変えて起動したときは、登録も新しい場所に直す */
+export async function createAutostart(exePath) {
+  const command = `"${exePath}" --background`;
+  const register = () =>
+    run('reg', ['add', RUN_KEY, '/v', VALUE_NAME, '/t', 'REG_SZ', '/d', command, '/f'], { windowsHide: true });
+
+  const enabled = await run('reg', ['query', RUN_KEY, '/v', VALUE_NAME], { windowsHide: true })
+    .then(() => true, (error) => {
+      if (error.code === 1) return false; // 登録なし
+      throw error;
+    });
+  if (enabled) await register();
+
+  return {
+    enabled,
+    async set(value) {
+      if (value === this.enabled) return;
+      if (value) await register();
+      else await run('reg', ['delete', RUN_KEY, '/v', VALUE_NAME, '/f'], { windowsHide: true });
+      this.enabled = value;
+    },
+  };
+}

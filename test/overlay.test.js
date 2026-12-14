@@ -1,137 +1,123 @@
-// 偽の Discord を2つ立てて、通話への追従を通しで確かめる
+// 偽の Discord を立てて、通しで確かめる
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import net from 'node:net';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
+import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
-import http from 'node:http';
-import { Auth } from '../src/auth.js';
-import { createServer } from '../src/server.js';
-import { VoiceWatcher } from '../src/voice.js';
+import { createApp } from '../src/app.js';
+import { FakeDiscord, person } from './fake-discord.js';
 
-const person = (id, nick) => ({
-  nick,
-  user: { id, username: nick, avatar: null },
-  voice_state: { mute: false, deaf: false, self_mute: false, self_deaf: false },
-});
-
-class FakeDiscord {
-  selected = null;
-  subscriptions = new Set();
-  authorizeCount = 0;
-
-  constructor(pipePath, userId, channels) {
-    Object.assign(this, { pipePath, userId, channels });
-    this.server = net.createServer((socket) => {
-      this.socket = socket;
-      let buffer = Buffer.alloc(0);
-      socket.on('error', () => {});
-      socket.on('data', (chunk) => {
-        buffer = Buffer.concat([buffer, chunk]);
-        while (buffer.length >= 8 && buffer.length >= 8 + buffer.readInt32LE(4)) {
-          const end = 8 + buffer.readInt32LE(4);
-          this.receive(buffer.readInt32LE(0), JSON.parse(buffer.subarray(8, end)));
-          buffer = buffer.subarray(end);
-        }
-      });
-    });
-  }
-  listen() { return new Promise((r) => this.server.listen(this.pipePath, r)); }
-  close() { this.socket?.destroy(); return new Promise((r) => this.server.close(r)); }
-  send(payload) {
-    const body = Buffer.from(JSON.stringify(payload));
-    const header = Buffer.alloc(8);
-    header.writeInt32LE(1, 0);
-    header.writeInt32LE(body.length, 4);
-    // 受信側の組み立てを確かめるため、2回に分けて送る
-    this.socket.write(Buffer.concat([header, body.subarray(0, 5)]));
-    this.socket.write(body.subarray(5));
-  }
-  emit(evt, data) { this.send({ cmd: 'DISPATCH', evt, data }); }
-  select(id) { this.selected = id; this.emit('VOICE_CHANNEL_SELECT', { channel_id: id }); }
-  receive(op, { cmd, args, evt, nonce }) {
-    if (op === 0) return this.emit('READY', { user: { id: this.userId, username: this.userId } });
-    const key = `${evt}:${args.channel_id}`;
-    let data = {};
-    if (cmd === 'AUTHORIZE') { this.authorizeCount++; data = { code: this.userId }; }
-    if (cmd === 'SUBSCRIBE') this.subscriptions.add(key);
-    if (cmd === 'UNSUBSCRIBE') this.subscriptions.delete(key);
-    if (cmd === 'GET_SELECTED_VOICE_CHANNEL') data = this.selected ? { id: this.selected } : null;
-    if (cmd === 'GET_CHANNEL') data = { id: args.channel_id, name: args.channel_id, voice_states: this.channels[args.channel_id] };
-    this.send({ cmd, data, nonce });
-  }
-}
+const ID = (n) => String(100000000000000000n + BigInt(n));
+const APP_ID = ID(900);
+let pipeCount = 0;
 
 async function until(check) {
   for (let i = 0; i < 200; i++) {
     if (check()) return;
-    await new Promise((r) => setTimeout(r, 20));
+    await new Promise((resolve) => setTimeout(resolve, 20));
   }
   assert.fail(`時間切れ: ${check}`);
 }
 
+const okFetch = async (_url, { body }) => ({
+  ok: true,
+  json: async () => ({ access_token: `t-${body.get('code')}`, refresh_token: 'r', expires_in: 3600 }),
+});
+
+async function setup(t, { discords, settings, fetch = okFetch, builtinClientId = APP_ID }) {
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'voice-overlay-'));
+  if (settings) fs.writeFileSync(path.join(dataDir, 'settings.json'), JSON.stringify(settings));
+  const fakes = discords.map((options) => new FakeDiscord({
+    pipePath: `\\\\?\\pipe\\voice-overlay-test-${process.pid}-${pipeCount++}`,
+    guilds: [],
+    channels: {},
+    ...options,
+  }));
+  const app = createApp({ dataDir, pipePaths: fakes.map((f) => f.pipePath), pollMs: 50, fetch, builtinClientId });
+  await new Promise((resolve) => app.server.listen(0, '127.0.0.1', resolve));
+  const { port } = app.server.address();
+
+  const request = (method, url, { headers, body } = {}) => new Promise((resolve, reject) => {
+    const req = http.request({ method, port, host: '127.0.0.1', path: url, headers }, (res) => {
+      res.resume();
+      resolve(res.statusCode);
+    });
+    req.on('error', reject);
+    req.end(body);
+  });
+  const watch = (url) => {
+    const view = { data: null };
+    const req = http.get({ port, host: '127.0.0.1', path: url }, (res) => {
+      res.setEncoding('utf8');
+      res.on('data', (text) => {
+        for (const match of text.matchAll(/^data: (.*)$/gm)) view.data = JSON.parse(match[1]);
+      });
+      res.on('error', () => {});
+    });
+    req.on('error', () => {});
+    return view;
+  };
+
+  t.after(async () => {
+    app.stop();
+    await Promise.all(fakes.map((f) => f.close()));
+    fs.rmSync(dataDir, { recursive: true });
+  });
+  const overlay = watch('/events');
+  return {
+    app,
+    dataDir,
+    fakes,
+    request,
+    settings: watch('/settings/events'),
+    overlay,
+    names: () => overlay.data?.map((m) => m.name).join(),
+    post: (url, body = {}) => request('POST', url, {
+      headers: { origin: `http://127.0.0.1:${port}` },
+      body: JSON.stringify(body),
+    }),
+  };
+}
+
 test('2つの Discord の通話に追従する', async (t) => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'voice-overlay-'));
-  const pipes = [0, 1].map((i) => `\\\\?\\pipe\\voice-overlay-test-${process.pid}-${i}`);
-  const stable = new FakeDiscord(pipes[0], 'u1', { a: [person('1', 'いぬ'), person('2', 'あり')], b: [person('3', 'うし')] });
-  const ptb = new FakeDiscord(pipes[1], 'u2', { c: [person('4', 'えび')] });
+  let offline = true; // 2つ目の1回目だけ、ネットにつながらない状態にする
+  const { app, fakes: [stable, ptb], overlay, names, dataDir } = await setup(t, {
+    settings: { showAllServers: true },
+    fetch: async (url, options) => {
+      if (options.body.get('code') === ID(52) && offline) {
+        offline = false;
+        throw new TypeError('fetch failed');
+      }
+      return okFetch(url, options);
+    },
+    discords: [{
+      user: { id: ID(51), username: 'stable' },
+      guilds: [{ id: ID(71), name: 'A鯖' }, { id: ID(72), name: 'B鯖' }],
+      channels: {
+        a: { name: 'a', guild_id: ID(71), voice_states: [person(ID(1), 'いぬ'), person(ID(2), 'あり')] },
+        b: { name: 'b', guild_id: ID(72), voice_states: [person(ID(3), 'うし')] },
+      },
+    }, {
+      user: { id: ID(52), username: 'ptb' },
+      channels: { c: { name: 'c', guild_id: null, voice_states: [person(ID(4), 'えび')] } },
+    }],
+  });
   stable.selected = 'a';
   await stable.listen();
-
-  const tokenPath = path.join(dir, 'tokens.json');
-  // u2 の1回目だけ、ネットにつながらない状態にする
-  let offline = true;
-  const fakeFetch = async (_url, { body }) => {
-    if (body.get('code') === 'u2' && offline) {
-      offline = false;
-      throw new TypeError('fetch failed');
-    }
-    return {
-      ok: true,
-      json: async () => ({ access_token: `t-${body.get('code')}`, refresh_token: 'r', expires_in: 3600 }),
-    };
-  };
-  let overlay;
-  const watcher = new VoiceWatcher({
-    auth: new Auth({ clientId: 'x', clientSecret: 'y', redirectUri: 'http://localhost', tokenPath, fetch: fakeFetch }),
-    pipePaths: pipes,
-    pollMs: 50,
-    onChange: () => overlay.broadcast(),
-  });
-  overlay = createServer(() => watcher.members());
-  await new Promise((r) => overlay.server.listen(0, '127.0.0.1', r));
-  const { port } = overlay.server.address();
-  t.after(async () => {
-    watcher.stop();
-    overlay.server.closeAllConnections();
-    overlay.server.close();
-    await Promise.all([stable.close(), ptb.close()]);
-    fs.rmSync(dir, { recursive: true });
-  });
-
-  let shown = null;
-  const req = http.get({ port, host: '127.0.0.1', path: '/events' }, (res) => {
-    res.setEncoding('utf8');
-    res.on('data', (text) => {
-      for (const m of text.matchAll(/^data: (.*)$/gm)) shown = JSON.parse(m[1]);
-    });
-    res.on('error', () => {});
-  });
-  req.on('error', () => {});
-  const names = () => shown?.map((m) => m.name).join();
-  watcher.start();
-
+  app.start();
   await until(() => names() === 'あり,いぬ'); // 起動時にすでに通話中
 
-  stable.emit('SPEAKING_START', { user_id: '1' });
-  await until(() => shown.find((m) => m.id === '1').speaking);
-  stable.emit('SPEAKING_STOP', { user_id: '1' });
-  await until(() => !shown.find((m) => m.id === '1').speaking);
+  const speaking = () => overlay.data.find((m) => m.id === ID(1)).speaking;
+  stable.emit('SPEAKING_START', { user_id: ID(1) });
+  await until(() => speaking());
+  stable.emit('SPEAKING_STOP', { user_id: ID(1) });
+  await until(() => !speaking());
 
-  stable.emit('VOICE_STATE_CREATE', person('5', 'おに'));
+  stable.emit('VOICE_STATE_CREATE', person(ID(5), 'おに'));
   await until(() => names() === 'あり,いぬ,おに');
-  stable.emit('VOICE_STATE_DELETE', person('5', 'おに'));
+  stable.emit('VOICE_STATE_DELETE', person(ID(5), 'おに'));
   await until(() => names() === 'あり,いぬ');
 
   stable.select('b'); // 別のサーバーの通話へ移動
@@ -148,9 +134,104 @@ test('2つの Discord の通話に追従する', async (t) => {
   stable.socket.destroy(); // Discord の再起動
   await until(() => names() === '');
   await until(() => names() === 'うし');
-  assert.equal(stable.authorizeCount, 1, '再接続で確認画面をまた出している');
-  assert.deepEqual(Object.keys(JSON.parse(fs.readFileSync(tokenPath, 'utf8'))), ['u1', 'u2']);
+  assert.equal(stable.authorizeRequests.length, 1, '再接続で認証をやり直している');
+  assert.equal(Object.keys(JSON.parse(fs.readFileSync(path.join(dataDir, 'tokens.json'), 'utf8'))).length, 2);
+});
 
-  const status = await new Promise((r) => http.get({ port, host: '127.0.0.1', path: '/', headers: { host: 'evil.example' } }, (res) => { res.resume(); r(res.statusCode); }));
-  assert.equal(status, 403);
+test('許可していないサーバーと、映さない人は出さない', async (t) => {
+  const { app, fakes: [discord], settings, names, post } = await setup(t, {
+    discords: [{
+      user: { id: ID(51), username: 'me' },
+      guilds: [{ id: ID(71), name: 'A鯖' }],
+      channels: { a: { name: '雑談', guild_id: ID(71), voice_states: [person(ID(1), 'いぬ'), person(ID(2), 'あり')] } },
+    }],
+  });
+  discord.selected = 'a';
+  await discord.listen();
+  app.start();
+
+  await until(() => settings.data?.connections[0]?.channel);
+  assert.deepEqual(settings.data.connections[0].channel, {
+    name: '雑談', serverId: ID(71), serverName: 'A鯖', allowed: false,
+  });
+  assert.equal(names(), '');
+
+  assert.equal(await post('/api/settings', { allowedServers: [ID(71)] }), 204);
+  await until(() => names() === 'あり,いぬ');
+  await post('/api/settings', { hiddenUsers: { [ID(2)]: 'あり' } });
+  await until(() => names() === 'いぬ');
+  discord.select(null); // 通話を抜けても、映さない人は設定画面に残る
+  await until(() => settings.data.connections[0].channel === null);
+  assert.deepEqual(settings.data.people, [{ id: ID(2), name: 'あり', hidden: true }]);
+});
+
+test('Secret なし (PKCE) で認証し、期限が切れたら更新する', async (t) => {
+  const bodies = [];
+  const { app, fakes: [discord], settings, dataDir, post } = await setup(t, {
+    discords: [{ user: { id: ID(51), username: 'me' } }],
+    fetch: async (url, options) => {
+      bodies.push(Object.fromEntries(options.body));
+      return okFetch(url, options);
+    },
+  });
+  await discord.listen();
+  app.start();
+  await until(() => settings.data?.connections[0]?.status === 'connected');
+  const [authorize] = discord.authorizeRequests;
+  assert.equal(
+    crypto.createHash('sha256').update(bodies[0].code_verifier).digest('base64url'),
+    authorize.code_challenge,
+  );
+  assert.ok(!('client_secret' in bodies[0]));
+
+  // 期限切れの状態を作って起動し直す
+  const file = path.join(dataDir, 'tokens.json');
+  const tokens = JSON.parse(fs.readFileSync(file, 'utf8'));
+  for (const token of Object.values(tokens)) token.expires_at = 0;
+  fs.writeFileSync(file, JSON.stringify(tokens));
+  const again = createApp({ dataDir, pipePaths: [discord.pipePath], pollMs: 50, builtinClientId: APP_ID,
+    fetch: async (url, options) => { bodies.push(Object.fromEntries(options.body)); return okFetch(url, options); } });
+  t.after(() => again.stop());
+  again.start();
+  await until(() => bodies.length === 2);
+  assert.equal(bodies[1].grant_type, 'refresh_token');
+  assert.equal(discord.authorizeRequests.length, 1);
+  assert.equal(await post('/api/reconnect'), 204);
+});
+
+test('接続を断られたら理由を出し、勝手に再試行しない', async (t) => {
+  const { app, fakes: [discord], settings, post } = await setup(t, {
+    builtinClientId: '',
+    discords: [{ user: { id: ID(51), username: 'me' } }],
+  });
+  await discord.listen();
+  app.start();
+  await until(() => settings.data);
+  assert.deepEqual([settings.data.hasBuiltinClientId, settings.data.connections], [false, []]);
+
+  discord.handshakeError = { code: 4000, message: 'Invalid Client ID' };
+  assert.equal(await post('/api/settings', { clientId: 'abc' }), 400);
+  assert.equal(await post('/api/settings', { clientId: APP_ID }), 204);
+  await until(() => settings.data.connections[0]?.status === 'error');
+  assert.match(settings.data.connections[0].error, /Invalid Client ID/);
+
+  discord.handshakeError = null;
+  discord.authorizeError = { code: 5000, message: 'invalid_scope' };
+  await post('/api/reconnect');
+  await until(() => /invalid_scope/.test(settings.data.connections[0]?.error));
+  await new Promise((resolve) => setTimeout(resolve, 200));
+  assert.equal(discord.authorizeRequests.length, 1);
+
+  discord.authorizeError = null;
+  await post('/api/reconnect');
+  await until(() => settings.data.connections[0]?.status === 'connected');
+});
+
+test('外部のサイトからは読めず、設定も変えられない', async (t) => {
+  const { request, post } = await setup(t, { discords: [] });
+  assert.equal(await request('GET', '/', { headers: { host: 'evil.example:80' } }), 403);
+  assert.equal(await request('POST', '/api/settings', { headers: { origin: 'https://evil.example' }, body: '{"showAllServers":true}' }), 403);
+  assert.equal(await request('POST', '/api/settings', { body: '{"showAllServers":true}' }), 403);
+  assert.equal(await post('/api/settings', { port: 1 }), 400); // 画面から変えられない項目
+  assert.equal(await request('GET', '/settings'), 200);
 });
