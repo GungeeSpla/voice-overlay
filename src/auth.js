@@ -67,11 +67,11 @@ export class Auth {
       body: new URLSearchParams(params),
     }).catch((cause) => {
       // PC の起動直後など、ネットにつながる前の失敗。呼び出し側で再試行する
-      throw Object.assign(new Error('discord.com につながりません', { cause }), { offline: true });
+      throw Object.assign(new Error('discord.comに接続できません', { cause }), { offline: true });
     });
     const body = await response.json();
     if (!response.ok) {
-      throw new Error(`トークンを取得できません: ${response.status} ${JSON.stringify(body)}`);
+      throw new Error(`トークンを取得できませんでした: ${response.status} ${JSON.stringify(body)}`);
     }
     this.#tokens[key] = {
       access_token: body.access_token,

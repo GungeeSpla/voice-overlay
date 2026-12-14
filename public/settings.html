@@ -2,100 +2,216 @@
 <html lang="ja">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width">
-<title>voice-overlay の設定</title>
+<title>Discordオーバーレイを1つのURLで済ませるやつ</title>
 <style>
-  :root { color-scheme: light dark; --line: light-dark(#d9dce0, #3a3d42); --sub: light-dark(#5c6370, #a3a8b0); --bad: light-dark(#b3261e, #ff9b92); --base: light-dark(#fff, #121212); }
+  :root {
+    color-scheme: light dark;
+    --base: light-dark(#f6f7f9, #141518);
+    --panel: light-dark(#fff, #1c1e22);
+    --line: light-dark(#dfe2e7, #32353b);
+    --text: light-dark(#1f2328, #e8eaed);
+    --sub: light-dark(#5f6773, #9aa1ab);
+    --accent: light-dark(#4752c4, #8b95f7);
+    --accent-fill: #5865f2;
+    --accent-soft: light-dark(#eceefe, #2a2e4d);
+    --good: light-dark(#248045, #3ba55d);
+    --bad: light-dark(#b3261e, #ff9b92);
+  }
   * { box-sizing: border-box; }
-  body { margin: 0 auto; max-width: 760px; padding: 32px 20px 64px; background: var(--base); font: 15px/1.7 "Yu Gothic UI", "Noto Sans JP", sans-serif; }
-  h1 { font-size: 20px; margin: 0 0 24px; }
-  h2 { font-size: 16px; margin: 0 0 8px; }
-  section { border-top: 1px solid var(--line); padding: 20px 0; }
-  p { margin: 0 0 8px; }
-  ul { list-style: none; margin: 0; padding: 0; }
-  li { padding: 4px 0; overflow-wrap: anywhere; }
-  label { display: inline-flex; gap: 8px; align-items: baseline; cursor: pointer; }
-  button, .button, input[type=text] { font: inherit; border: 1px solid var(--line); border-radius: 6px; padding: 5px 12px; background: transparent; color: inherit; }
-  button, .button, summary { cursor: pointer; }
-  button:disabled { opacity: .4; cursor: default; }
-  .button:focus-within { outline: 2px solid; }
-  input[type=text] { width: 100%; max-width: 280px; }
-  input[type=color] { width: 48px; height: 30px; padding: 2px; border: 1px solid var(--line); border-radius: 6px; background: transparent; }
-  input[type=range] { width: 200px; max-width: 100%; }
-  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 8px 0; }
+  body { margin: 0 auto; max-width: 1240px; padding: 20px 24px 48px; background: var(--base); color: var(--text); font: 14px/1.6 "Yu Gothic UI", "Noto Sans JP", sans-serif; }
+  h1, h2, h3, p, ul { margin: 0; padding: 0; font-size: inherit; list-style: none; }
+  button, input, label { font: inherit; color: inherit; }
+  button, label, summary { cursor: pointer; }
+  button:disabled { opacity: .35; cursor: default; }
+  :is(button, input, summary):focus-visible, :is(.tile, .segment label, .slot label):has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+  [hidden] { display: none !important; }
+  .icon { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   .sub { color: var(--sub); }
   .bad { color: var(--bad); }
-  .scroll { max-height: 260px; overflow-y: auto; border: 1px solid var(--line); border-radius: 6px; padding: 8px 12px; margin-top: 8px; }
-  .fields { display: grid; grid-template-columns: 130px 1fr; gap: 10px 16px; align-items: center; margin-top: 16px; }
-  .fields .row { margin: 0; gap: 4px 16px; }
-  #preview { display: block; width: 100%; height: 280px; margin-top: 12px; border: 1px solid var(--line); border-radius: 6px; background: #5a6b7b; color-scheme: normal; }
-  .person { border: 1px solid var(--line); border-radius: 6px; padding: 8px 12px; margin-top: 8px; }
-  .person summary > * { vertical-align: middle; }
-  .person .fields { margin: 12px 0 8px; }
-  .thumb { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; margin: 0 8px 0 4px; }
-  .slots { align-items: flex-start; }
-  .slot { display: flex; flex-direction: column; gap: 6px; align-items: center; width: 120px; }
-  .slot img, .slot .empty { width: 96px; height: 96px; border: 1px solid var(--line); border-radius: 6px; object-fit: contain; }
-  .slot .empty { display: grid; place-items: center; color: var(--sub); font-size: 12px; text-align: center; }
-  .slot input { position: absolute; width: 1px; height: 1px; opacity: 0; }
-  @media (max-width: 520px) { .fields { grid-template-columns: 1fr; gap: 4px; } .fields > :nth-child(even) { margin-bottom: 10px; } }
-  [hidden] { display: none !important; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .hidden-input { position: absolute; width: 1px; height: 1px; margin: 0; opacity: 0; }
+
+  .button { display: inline-flex; gap: 6px; align-items: center; padding: 6px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+  .button:hover:not(:disabled) { border-color: var(--sub); }
+  .button.primary { border-color: var(--accent-fill); background: var(--accent-fill); color: #fff; font-weight: 600; }
+  input[type=text], input[type=search] { min-width: 0; padding: 7px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--base); }
+  input[type=range] { width: 100%; accent-color: var(--accent-fill); }
+  input[type=color] { width: 44px; height: 32px; padding: 3px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); cursor: pointer; }
+  input[type=checkbox] { accent-color: var(--accent-fill); }
+
+  header { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+  h1 { font-size: 18px; font-weight: 700; }
+  .chip { display: inline-flex; gap: 8px; align-items: center; padding: 4px 12px 4px 4px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); font-size: 13px; }
+  .chip .avatar { width: 24px; height: 24px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--sub); }
+  .dot.connected { background: var(--good); }
+  .dot.error { background: var(--bad); }
+  .avatar { border-radius: 50%; object-fit: cover; object-position: top; }
+
+  #urlPanel { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px 16px; align-items: center; padding: 16px 20px; }
+  #urlPanel h2 { font-weight: 600; }
+  #url { width: 100%; font-size: 16px; }
+  #copy { padding: 9px 20px; }
+
+  .notice { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-top: 12px; padding: 10px 16px; border: 1px solid var(--accent); border-radius: 12px; background: var(--accent-soft); }
+  .notice > span { flex: 1 1 260px; overflow-wrap: anywhere; }
+
+  #columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 460px); gap: 16px; align-items: start; margin-top: 16px; }
+  aside { position: sticky; top: 16px; overflow: hidden; }
+  aside h2 { padding: 10px 16px; font-weight: 600; }
+  #preview { display: block; width: 100%; height: 420px; border: 0; background: #4d5a68; color-scheme: normal; }
+  aside p { padding: 8px 16px; font-size: 12px; }
+
+  [role=tablist] { display: flex; border-bottom: 1px solid var(--line); overflow-x: auto; overflow-y: hidden; }
+  [role=tab] { display: inline-flex; gap: 8px; align-items: center; padding: 12px 18px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--sub); white-space: nowrap; }
+  [role=tab]:focus-visible { outline-offset: -3px; }
+  [role=tab][aria-selected=true] { border-color: var(--accent-fill); color: var(--text); font-weight: 600; }
+  [role=tabpanel] { padding: 20px; }
+
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: 10px; }
+  .group-title { margin: 20px 0 8px; color: var(--sub); font-size: 12px; font-weight: 600; }
+  #inCallTitle { margin-top: 0; }
+  .card { position: relative; }
+  .card .open { display: flex; flex-direction: column; gap: 6px; align-items: center; width: 100%; height: 100%; padding: 16px 8px 12px; border: 1px solid var(--line); border-radius: 12px; background: none; }
+  .card .open:hover { border-color: var(--sub); }
+  .card .open[aria-expanded=true] { border-color: var(--accent-fill); background: var(--accent-soft); }
+  .card .avatar { width: 56px; height: 56px; }
+  .card .name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+  .card.off .avatar, .card.off .name { opacity: .35; }
+  .card .eye { position: absolute; top: 4px; right: 4px; display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--sub); }
+  .card .eye:hover { color: var(--text); }
+  .card .order { position: absolute; top: 8px; left: 8px; display: grid; place-items: center; min-width: 20px; height: 20px; border-radius: 999px; background: var(--accent-fill); color: #fff; font-size: 11px; font-weight: 700; }
+
+  .editor { grid-column: 1 / -1; padding: 16px; border: 1px solid var(--accent-fill); border-radius: 12px; }
+  .editor-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; font-weight: 600; }
+  .editor-head button { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; background: none; }
+  .fields { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 14px 16px; align-items: center; }
+  .slots { display: flex; flex-wrap: wrap; gap: 12px; }
+  .slot { position: relative; width: 92px; text-align: center; font-size: 12px; }
+  .slot label { display: grid; place-items: center; width: 92px; height: 92px; margin-bottom: 4px; border: 1px dashed var(--sub); border-radius: 12px; color: var(--sub); overflow: hidden; }
+  .slot label:hover { border-color: var(--accent); color: var(--accent); }
+  .slot label:has(img) { border: 1px solid var(--line); }
+  .slot img { display: block; width: 90px; height: 90px; object-fit: contain; }
+  .slot .remove { position: absolute; top: -8px; right: -8px; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: var(--panel); }
+  .slot .remove .icon { width: 14px; height: 14px; }
+
+  .segment { display: inline-flex; flex-wrap: wrap; padding: 3px; border: 1px solid var(--line); border-radius: 10px; background: var(--base); }
+  .segment label { position: relative; padding: 5px 14px; border-radius: 7px; color: var(--sub); }
+  .segment label:has(:checked) { background: var(--accent-fill); color: #fff; font-weight: 600; }
+  .tiles { display: flex; flex-wrap: wrap; gap: 8px; }
+  .tile { position: relative; display: flex; flex-direction: column; gap: 6px; align-items: center; justify-content: flex-end; width: 80px; padding: 10px 4px 8px; border: 1px solid var(--line); border-radius: 10px; color: var(--sub); font-size: 12px; }
+  .tile:hover { border-color: var(--sub); }
+  .tile:has(:checked) { border-color: var(--accent-fill); background: var(--accent-soft); color: var(--text); font-weight: 600; }
+  .tile svg { width: 40px; height: 40px; fill: currentColor; stroke: none; }
+  .tile:has(:checked) svg { color: var(--accent); }
+  #lookFields > .group-title { margin: 24px 0 16px; padding-top: 16px; border-top: 1px solid var(--line); font-size: 14px; color: var(--text); }
+  .slider { display: flex; gap: 12px; align-items: center; flex: 1 1 180px; max-width: 360px; }
+  .slider output { min-width: 56px; color: var(--sub); text-align: right; font-variant-numeric: tabular-nums; }
+
+  .switch { display: inline-flex; gap: 10px; align-items: center; }
+  .switch input { appearance: none; position: relative; width: 38px; height: 22px; margin: 0; border-radius: 999px; background: var(--sub); cursor: pointer; }
+  .switch input::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: left .12s; }
+  .switch input:checked { background: var(--accent-fill); }
+  .switch input:checked::after { left: 19px; }
+
+  #serverList { margin-top: 16px; }
+  #servers { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 2px 16px; max-height: 420px; margin-top: 12px; overflow-y: auto; }
+  #servers label { display: flex; gap: 8px; align-items: center; padding: 5px 4px; overflow-wrap: anywhere; }
+  #filter { width: 100%; }
+  #connections li { display: flex; gap: 10px; align-items: center; padding: 8px 0; }
+  #connections .avatar { width: 32px; height: 32px; }
+  #other section + section { margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--line); }
+  #other h3 { margin-bottom: 8px; font-weight: 600; }
+  #clientForm { margin-top: 12px; }
+
+  @media (max-width: 900px) {
+    body { padding: 16px 12px 40px; }
+    #columns { grid-template-columns: minmax(0, 1fr); }
+    aside { position: static; order: -1; }
+    #preview { height: 240px; }
+    #urlPanel { grid-template-columns: minmax(0, 1fr) auto; }
+    #urlPanel h2 { grid-column: 1 / -1; }
+  }
+  @media (max-width: 560px) {
+    .fields { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+    .fields > :nth-child(even) { margin-bottom: 12px; }
+    [role=tab] { gap: 4px; padding: 12px 8px; }
+  }
 </style>
-<h1>voice-overlay の設定</h1>
-<p id="offline" class="bad" hidden>voice-overlay が起動していません。</p>
+
+<header>
+  <h1>Discordオーバーレイを1つのURLで済ませるやつ</h1>
+  <div id="chips" class="row"></div>
+</header>
+<p id="offline" class="notice" hidden><span>voice-overlayが起動していません。</span></p>
 
 <main>
-<section>
-  <h2>Discord との接続</h2>
-  <ul id="connections"></ul>
-  <div class="row"><button id="reconnect">つなぎ直す</button></div>
-  <details id="app">
-    <summary>自分の Discord アプリを使う</summary>
-    <form id="clientForm" class="row">
-      <input type="text" id="clientId" aria-label="Client ID" placeholder="Client ID" inputmode="numeric" autocomplete="off">
-      <button>保存</button>
-      <span id="clientError" class="bad" role="alert"></span>
-    </form>
-  </details>
-</section>
+  <section id="urlPanel" class="panel">
+    <h2>OBSに設定するURL</h2>
+    <input type="text" id="url" aria-label="OBSに設定するURL" readonly>
+    <button id="copy" class="button primary"></button>
+  </section>
 
-<section>
-  <h2>OBS のブラウザソースに入れる URL</h2>
-  <div class="row"><input type="text" id="url" aria-label="URL" readonly><button id="copy">コピー</button></div>
-</section>
+  <div id="notices"></div>
 
-<section>
-  <h2>映すサーバー</h2>
-  <ul>
-    <li><label><input type="radio" name="scope" value="some"> 選んだサーバーだけ</label></li>
-    <li><label><input type="radio" name="scope" value="all"> すべてのサーバー</label></li>
-  </ul>
-  <ul id="servers" class="scroll"></ul>
-</section>
+  <div id="columns">
+    <div class="panel">
+      <div role="tablist" id="tabs"></div>
 
-<section>
-  <h2>参加者</h2>
-  <p id="noPeople" class="sub">通話に入ると、参加者がここに出ます。</p>
-  <p id="imageError" class="bad" role="alert"></p>
-  <div id="people"></div>
-</section>
+      <div role="tabpanel" id="people">
+        <p id="imageError" class="bad" role="alert"></p>
+        <p id="noPeople" class="sub">ボイスチャットに参加すると、ここに参加者が表示されます。</p>
+        <h3 class="group-title" id="inCallTitle">参加中</h3>
+        <div class="cards" id="inCall"></div>
+        <h3 class="group-title" id="notInCallTitle">設定済みのユーザー</h3>
+        <div class="cards" id="notInCall"></div>
+      </div>
 
-<section>
-  <h2>見た目</h2>
-  <ul>
-    <li><label><input type="radio" name="look" value="off"> StreamKit と同じ</label></li>
-    <li><label><input type="radio" name="look" value="on"> ここで決める</label></li>
-  </ul>
-  <iframe id="preview" src="/?preview=1" title="見本"></iframe>
-  <p class="sub">見本の人を押すと、話しているかどうかが切り替わります。</p>
-  <div id="lookFields" class="fields"></div>
-</section>
+      <div role="tabpanel" id="design" hidden>
+        <div class="segment" id="lookMode" role="radiogroup" aria-label="デザイン"></div>
+        <div id="lookFields"></div>
+      </div>
 
-<section>
-  <h2>起動</h2>
-  <p id="autostartRow"><label><input type="checkbox" id="autostart"> PC の起動時に自動で起動する</label></p>
-  <button id="quit">voice-overlay を終了する</button>
-</section>
+      <div role="tabpanel" id="server" hidden>
+        <div class="segment" id="serverMode" role="radiogroup" aria-label="表示するサーバー"></div>
+        <div id="serverList">
+          <input type="search" id="filter" placeholder="サーバーを検索" aria-label="サーバーを検索">
+          <div id="servers"></div>
+        </div>
+      </div>
+
+      <div role="tabpanel" id="other" hidden>
+        <section id="autostartRow">
+          <label class="switch"><input type="checkbox" id="autostart"> PCの起動時に自動で起動する</label>
+        </section>
+        <section id="connectionSection">
+          <h3>Discordとの接続</h3>
+          <ul id="connections"></ul>
+          <button id="reconnect" class="button"></button>
+        </section>
+        <section>
+          <details id="app">
+            <summary>自分で作成したDiscordアプリケーションを使用する</summary>
+            <form id="clientForm" class="row">
+              <input type="text" id="clientId" aria-label="Client ID" placeholder="Client ID" inputmode="numeric" autocomplete="off">
+              <button class="button">保存</button>
+              <span id="clientError" class="bad" role="alert"></span>
+            </form>
+          </details>
+        </section>
+        <section>
+          <button id="quit" class="button"></button>
+        </section>
+      </div>
+    </div>
+
+    <aside class="panel">
+      <h2>プレビュー</h2>
+      <iframe id="preview" src="/?preview=1" title="プレビュー"></iframe>
+      <p class="sub">アイコンをクリックすると、発話中の表示を確認できます。</p>
+    </aside>
+  </div>
 </main>
-
 <script type="module" src="/settings.js"></script>
 </html>

@@ -12,7 +12,7 @@ async function fail(message) {
   if (isPackaged) await showError(message);
   process.exit(1);
 }
-process.on('uncaughtException', (error) => fail(`問題が起きたため終了します。\n\n${error.stack}`));
+process.on('uncaughtException', (error) => fail(`エラーが発生したため終了します。\n\n${error.stack}`));
 
 async function isAlreadyRunning(port) {
   try {
@@ -43,8 +43,8 @@ async function main() {
       process.exit(0);
     }
     await fail(
-      `ポート ${port} を別のアプリが使っているため、起動できません。\n\n`
-      + `${app.settings.file} の "port" を別の番号 (例: 4781) に変えて、もう一度起動してください。`,
+      `ポート${port}はほかのアプリで使用中のため、起動できませんでした。\n\n`
+      + `${app.settings.file} の"port"を別の番号（例: 4781）に変更してから、起動し直してください。`,
     );
   });
   app.server.listen(port, '127.0.0.1', () => {
@@ -55,4 +55,4 @@ async function main() {
   });
 }
 
-main().catch((error) => fail(`起動できません。\n\n${error.stack}`));
+main().catch((error) => fail(`起動できませんでした。\n\n${error.stack}`));

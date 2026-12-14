@@ -165,6 +165,8 @@ export class VoiceWatcher {
       session.user = {
         id: ready.user.id,
         name: ready.user.global_name || ready.user.username,
+        avatar: ready.user.avatar,
+        discriminator: ready.user.discriminator,
       };
       session.onChange();
       await this.auth.authenticate(session.rpc, clientId, session.user.id, () => session.setStatus('authorizing'));

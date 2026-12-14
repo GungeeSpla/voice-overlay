@@ -1,4 +1,6 @@
 // 設定画面
+import { icon } from './icons.js';
+
 const $ = (id) => document.getElementById(id);
 let state;
 
@@ -16,192 +18,340 @@ function element(tag, { text, className, ...props } = {}, ...children) {
 }
 
 async function copyText(button, text) {
-  const label = button.textContent;
+  const before = [...button.childNodes];
   await navigator.clipboard.writeText(text);
-  button.textContent = 'コピーしました';
+  button.replaceChildren(icon('check'), 'コピーしました');
   button.disabled = true;
   setTimeout(() => {
-    button.textContent = label;
+    button.replaceChildren(...before);
     button.disabled = false;
   }, 1500);
 }
-
-// 一覧を作り直しても、キーボード操作の位置を保つ
-function replaceList(list, items) {
-  const focused = list.contains(document.activeElement) ? document.activeElement.dataset.id : null;
-  const top = list.scrollTop;
-  list.replaceChildren(...items);
-  list.scrollTop = top;
-  if (focused) list.querySelector(`[data-id="${focused}"]`)?.focus();
-}
-
-function checkRow(id, name, checked, onChange) {
-  const input = element('input', { type: 'checkbox', checked });
-  input.dataset.id = id;
-  input.onchange = () => onChange(input.checked);
-  return element('li', {}, element('label', {}, input, element('span', { text: name })));
-}
-
-const STATUS = {
-  connecting: '接続しています',
-  authorizing: 'Discord に出ている確認画面で「認証」を押してください',
-  connected: '接続済み',
-  error: '接続できません',
-};
-
-function connectionRow({ user, status, error, channel }) {
-  const li = element('li', {}, element('strong', { text: user ?? 'Discord' }), ` ${STATUS[status]}`);
-  if (error) li.append(element('div', { className: 'bad', text: error }));
-  if (status === 'connected') {
-    const row = element('div', { className: 'row' });
-    if (channel) {
-      row.append(element('span', { text: `通話中: ${channel.serverName ?? ''} / ${channel.name || '(名前なし)'}` }));
-      if (!channel.allowed) {
-        row.append(
-          element('span', { className: 'bad', text: '映していません' }),
-          element('button', { text: 'このサーバーを映す', onclick: () => allowServer(channel.serverId, true) }),
-        );
-      }
-    } else {
-      row.append(element('span', { className: 'sub', text: '通話に入っていません' }));
-    }
-    li.append(row);
-  }
-  return li;
-}
-
-function allowServer(id, allowed) {
-  // 今つながっていない Discord のサーバーは一覧に出ないが、その許可も残す
-  const others = state.allowedServers.filter((other) => other !== id);
-  post('/api/settings', { allowedServers: allowed ? [...others, id] : others });
-}
-
-// ---- 参加者 ----
 
 const avatarUrl = ({ id, avatar, discriminator }) => (avatar
   ? `https://cdn.discordapp.com/avatars/${id}/${avatar}.jpg`
   : `https://cdn.discordapp.com/embed/avatars/${Number(discriminator ?? 0) % 5}.png`);
 
-const IMAGE_SLOTS = { idle: '通常', speaking: '話しているとき', muted: 'ミュート中' };
-const personRows = new Map();
-
-function createPersonRow(id) {
-  let person;
-  const edit = (patch) => post('/api/person', { id, label: person.label, patch });
-  const move = (position) => post('/api/order', { id, label: person.label, position });
-
-  const thumb = element('img', { className: 'thumb', alt: '' });
-  const title = element('strong');
-  const status = element('span', { className: 'sub' });
-  const hidden = element('input', { type: 'checkbox', onchange: () => edit({ hidden: hidden.checked }) });
-  const name = element('input', { type: 'text', maxLength: 100, ariaLabel: '配信での名前', onchange: () => edit({ name: name.value.trim() }) });
-
-  const slots = Object.entries(IMAGE_SLOTS).map(([key, label]) => {
-    const view = element('div');
-    const file = element('input', { type: 'file', accept: 'image/png,image/jpeg,image/gif,image/webp', ariaLabel: `${label}の画像` });
-    file.onchange = async () => {
-      const [image] = file.files;
-      file.value = '';
-      if (!image) return;
-      const response = await fetch('/api/image', { method: 'POST', body: image }).catch(() => null);
-      $('imageError').textContent = response?.ok ? '' : '画像を登録できません。20 MB までの PNG・JPEG・GIF・WebP を選んでください。';
-      if (response?.ok) edit({ [key]: await response.text() });
-    };
-    const remove = element('button', { text: '外す', onclick: () => edit({ [key]: '' }) });
-    const slot = element('div', { className: 'slot' },
-      element('span', { text: label }), view, element('label', { className: 'button' }, '選ぶ', file), remove);
-    return { slot, update() {
-      const image = person[key];
-      if (view.dataset.image !== image) {
-        view.dataset.image = image;
-        view.replaceChildren(image
-          ? element('img', { src: `/images/${image}`, alt: '' })
-          : element('div', { className: 'empty', text: key === 'idle' ? 'Discord のアイコン' : '通常と同じ' }));
-      }
-      remove.hidden = !image;
-    } };
+/** choices の中から1つを選ぶ部品。content は選択肢の中身を返す */
+function radioGroup(root, { name, choices, className = '', content = (value, text) => [text], onSelect }) {
+  const inputs = Object.entries(choices).map(([value, text]) => {
+    const input = element('input', { type: 'radio', className: 'hidden-input', name, value, onchange: () => onSelect(value) });
+    root.append(element('label', { className }, input, ...content(value, text)));
+    return input;
   });
+  return (value) => { for (const input of inputs) input.checked = input.value === value; };
+}
 
-  const pin = element('button', { text: '先頭に並べる', onclick: () => move(state.people.filter((p) => p.order !== null).length) });
-  const up = element('button', { text: '上へ', onclick: () => move(person.order - 1) });
-  const down = element('button', { text: '下へ', onclick: () => move(person.order + 1) });
-  const unpin = element('button', { text: '順番を決めない', onclick: () => move(null) });
-  const copy = element('button', { text: 'この人だけを映す URL をコピー', onclick: () => copyText(copy, `${location.origin}/?only=${id}`) });
+// ---- タブ ----
 
-  const root = element('details', { className: 'person' },
-    element('summary', {}, thumb, title, ' ', status),
-    element('div', { className: 'fields' },
-      element('span', { text: '配信に' }), element('div', {}, element('label', {}, hidden, '映さない')),
-      element('span', { text: '配信での名前' }), element('div', {}, name),
-      element('span', { text: '画像' }), element('div', { className: 'row slots' }, ...slots.map((s) => s.slot)),
-      element('span', { text: '並び順' }), element('div', { className: 'row' }, pin, up, down, unpin),
-      element('span', { text: 'ひとりだけ' }), element('div', {}, copy)));
-  root.dataset.id = id;
+const TABS = {
+  people: ['users', '参加者'],
+  design: ['palette', 'デザイン'],
+  server: ['server', 'サーバー'],
+  other: ['settings', 'その他'],
+};
 
+function selectTab(id) {
+  for (const key of Object.keys(TABS)) {
+    $(key).hidden = key !== id;
+    const tab = $(`tab-${key}`);
+    tab.ariaSelected = String(key === id);
+    tab.tabIndex = key === id ? 0 : -1;
+  }
+}
+
+for (const [id, [iconName, text]] of Object.entries(TABS)) {
+  const tab = element('button', { id: `tab-${id}`, role: 'tab', onclick: () => selectTab(id) }, icon(iconName), text);
+  tab.setAttribute('aria-controls', id);
+  $(id).setAttribute('aria-labelledby', tab.id);
+  $('tabs').append(tab);
+}
+$('tabs').onkeydown = (e) => {
+  const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+  if (!step) return;
+  const tabs = [...$('tabs').children];
+  const next = tabs[(tabs.indexOf(document.activeElement) + step + tabs.length) % tabs.length];
+  next.click();
+  next.focus();
+};
+selectTab('people');
+
+// ---- 接続状態と案内 ----
+
+const STATUS = { connecting: '接続中', authorizing: '認証待ち', connected: '接続済み', error: '接続エラー' };
+
+const needsClientId = () => !state.clientId && !state.hasBuiltinClientId;
+const userAvatar = (user) => (user ? [element('img', { className: 'avatar', src: avatarUrl(user), alt: '' })] : []);
+
+function renderConnections() {
+  $('chips').replaceChildren(...state.connections.map(({ user, status, channel }) => element('span', { className: 'chip' },
+    ...userAvatar(user),
+    element('span', { className: `dot ${status}`, role: 'img', ariaLabel: STATUS[status] }),
+    element('strong', { text: user?.name ?? 'Discord' }),
+    element('span', { className: 'sub', text: status === 'connected' ? (channel?.name ?? '未参加') : STATUS[status] }))));
+
+  $('connections').replaceChildren(...state.connections.map(({ user, status, channel }) => element('li', {},
+    ...userAvatar(user),
+    element('div', {},
+      element('div', { text: `${user?.name ?? 'Discord'}（${STATUS[status]}）` }),
+      element('div', {
+        className: 'sub',
+        text: channel ? `${channel.serverName ?? ''} / ${channel.name}` : 'ボイスチャットに参加していません',
+      })))));
+  $('connectionSection').hidden = needsClientId();
+
+  $('notices').replaceChildren(...notices().map(([text, label, action]) => element('div', { className: 'notice', role: 'status' },
+    icon('info'),
+    element('span', { text }),
+    ...(label ? [element('button', { className: 'button', text: label, onclick: action })] : []))));
+}
+
+/** ユーザーの操作が必要なときだけ出す案内。[文, ボタンの文字, ボタンの動作] */
+function notices() {
+  if (needsClientId()) {
+    return [['DiscordアプリケーションのClient IDを設定してください。', '設定する', () => {
+      selectTab('other');
+      $('app').open = true;
+      $('clientId').focus();
+    }]];
+  }
+  if (!state.connections.length) return [['Discordのデスクトップアプリを起動してください。']];
+  const list = [];
+  for (const { user, status, error } of state.connections) {
+    const name = user?.name ?? 'Discord';
+    if (status === 'authorizing') list.push([`${name}: Discordに表示されている確認画面で「認証」を押してください。`]);
+    if (status === 'error') {
+      list.push([`${name}: Discordに接続できませんでした。（${error}）`, '再接続', () => post('/api/reconnect')]);
+    }
+  }
+  const blocked = new Map(state.connections
+    .filter(({ channel }) => channel && !channel.allowed)
+    .map(({ channel }) => [channel.serverId, channel.serverName]));
+  for (const [id, name] of blocked) {
+    list.push([`「${name}」は配信画面に表示されません。`, '表示する', () => allowServer(id, true)]);
+  }
+  return list;
+}
+
+// ---- 参加者 ----
+
+const IMAGE_SLOTS = { idle: '通常', speaking: '発話中', muted: 'ミュート中' };
+const pinnedCount = () => state.people.filter((p) => p.order !== null).length;
+const editPerson = ({ id, label }, patch) => post('/api/person', { id, label, patch });
+
+// 入力の途中で消えないよう、カードも編集欄も作り直さずに中身だけを変える
+const cards = new Map();
+let editor = null;
+
+function createCard(id) {
+  let person;
+  const image = element('img', { className: 'avatar', alt: '' });
+  const name = element('span', { className: 'name' });
+  const order = element('span', { className: 'order' });
+  const open = element('button', {
+    className: 'open',
+    onclick: () => {
+      const isOpen = editor?.id === id;
+      editor = isOpen ? null : createEditor(id);
+      renderPeople();
+    },
+  }, image, name);
+  const eye = element('button', { className: 'eye', onclick: () => editPerson(person, { hidden: !person.hidden }) });
+  const root = element('div', { className: 'card' }, open, order, eye);
   return { root, update(next) {
     person = next;
     const src = person.idle ? `/images/${person.idle}` : avatarUrl(person);
-    if (thumb.getAttribute('src') !== src) thumb.src = src;
+    if (image.getAttribute('src') !== src) image.src = src;
+    name.textContent = person.name || person.label;
+    name.title = person.name ? `${person.name}（${person.label}）` : person.label;
+    open.ariaExpanded = String(editor?.id === id);
+    order.hidden = person.order === null;
+    order.textContent = person.order + 1;
+    root.classList.toggle('off', person.hidden);
+    if (eye.ariaPressed !== String(person.hidden)) {
+      eye.replaceChildren(icon(person.hidden ? 'eye-off' : 'eye'));
+      eye.ariaPressed = String(person.hidden);
+    }
+    eye.ariaLabel = `${person.label}を非表示にする`;
+    eye.title = person.hidden ? '非表示' : '表示中';
+  } };
+}
+
+function createImageSlot(key, label, getPerson) {
+  const view = element('span');
+  const file = element('input', {
+    type: 'file',
+    className: 'hidden-input',
+    accept: 'image/png,image/jpeg,image/gif,image/webp',
+    ariaLabel: `${label}の画像`,
+  });
+  file.onchange = async () => {
+    const [image] = file.files;
+    file.value = '';
+    if (!image) return;
+    const response = await fetch('/api/image', { method: 'POST', body: image }).catch(() => null);
+    $('imageError').textContent = response?.ok
+      ? ''
+      : '画像を登録できませんでした。20MB以下のPNG・JPEG・GIF・WebPを選択してください。';
+    if (response?.ok) editPerson(getPerson(), { [key]: await response.text() });
+  };
+  const remove = element('button', {
+    className: 'remove',
+    ariaLabel: `${label}の画像を削除`,
+    onclick: () => editPerson(getPerson(), { [key]: '' }),
+  }, icon('x'));
+  const root = element('div', { className: 'slot' }, element('label', {}, view, file), remove, label);
+  return { root, update() {
+    const image = getPerson()[key];
+    if (view.dataset.image !== image) {
+      view.dataset.image = image;
+      view.replaceChildren(image ? element('img', { src: `/images/${image}`, alt: '' }) : icon('plus'));
+    }
+    remove.hidden = !image;
+  } };
+}
+
+function createEditor(id) {
+  let person;
+  const move = (position) => post('/api/order', { id, label: person.label, position });
+  const title = element('span');
+  const close = element('button', {
+    ariaLabel: '閉じる',
+    onclick: () => {
+      editor = null;
+      renderPeople();
+      cards.get(id)?.root.querySelector('.open').focus();
+    },
+  }, icon('x'));
+  const name = element('input', {
+    type: 'text',
+    maxLength: 100,
+    ariaLabel: '表示名',
+    onchange: () => editPerson(person, { name: name.value.trim() }),
+  });
+  const slots = Object.entries(IMAGE_SLOTS).map(([key, label]) => createImageSlot(key, label, () => person));
+
+  const pin = element('button', { className: 'button', text: '先頭に固定', onclick: () => move(pinnedCount()) });
+  const left = element('button', { className: 'button', ariaLabel: '前へ', onclick: () => move(person.order - 1) }, icon('chevron-left'));
+  const right = element('button', { className: 'button', ariaLabel: '後ろへ', onclick: () => move(person.order + 1) }, icon('chevron-right'));
+  const unpin = element('button', { className: 'button', text: '固定を解除', onclick: () => move(null) });
+  const copy = element('button', {
+    className: 'button',
+    onclick: () => copyText(copy, `${location.origin}/?only=${id}`),
+  }, icon('link'), 'この人だけを表示するURL');
+
+  const root = element('div', { className: 'editor' },
+    element('div', { className: 'editor-head' }, title, close),
+    element('div', { className: 'fields' },
+      element('span', { text: '表示名' }), name,
+      element('span', { text: '画像' }), element('div', { className: 'slots' }, ...slots.map((s) => s.root)),
+      element('span', { text: '並び順' }), element('div', { className: 'row' }, pin, left, right, unpin),
+      element('span', { text: '個別表示' }), element('div', {}, copy)));
+
+  return { id, root, update(next) {
+    person = next;
     title.textContent = person.label;
-    status.textContent = [
-      person.order !== null && `${person.order + 1}番目`,
-      person.hidden && '映さない',
-      person.name && `→ ${person.name}`,
-      !person.inCall && '通話にいません',
-    ].filter(Boolean).join('・');
-    hidden.checked = person.hidden;
     name.placeholder = person.label;
     if (document.activeElement !== name) name.value = person.name;
     for (const slot of slots) slot.update();
     const pinned = person.order !== null;
     pin.hidden = pinned;
-    for (const button of [up, down, unpin]) button.hidden = !pinned;
-    up.disabled = person.order === 0;
-    down.disabled = person.order === state.people.filter((p) => p.order !== null).length - 1;
+    for (const button of [left, right, unpin]) button.hidden = !pinned;
+    left.disabled = person.order === 0;
+    right.disabled = person.order === pinnedCount() - 1;
   } };
 }
 
-// 入力の途中で消えないよう、行は作り直さずに中身だけを変える
-function renderPeople() {
-  const ids = new Set(state.people.map((p) => p.id));
-  for (const [id, row] of personRows) {
-    if (ids.has(id)) continue;
-    row.root.remove();
-    personRows.delete(id);
-  }
-  state.people.forEach((person, i) => {
-    if (!personRows.has(person.id)) personRows.set(person.id, createPersonRow(person.id));
-    const { root, update } = personRows.get(person.id);
-    update(person);
-    const list = $('people');
-    if (list.children[i] !== root) {
-      const focused = root.contains(document.activeElement) ? document.activeElement : null;
-      list.insertBefore(root, list.children[i] ?? null);
-      focused?.focus();
-    }
+/** 子要素の並びをそろえる。動かす必要のないものには触らず、キーボード操作の位置も保つ */
+function arrange(list, children) {
+  const focused = document.activeElement;
+  for (const child of [...list.children]) if (!children.includes(child)) child.remove();
+  children.forEach((child, i) => {
+    if (list.children[i] !== child) list.insertBefore(child, list.children[i] ?? null);
   });
-  $('noPeople').hidden = state.people.length > 0;
+  if (focused !== document.activeElement && focused?.isConnected) focused.focus();
 }
 
-// ---- 見た目 ----
+function renderPeople() {
+  const ids = new Set(state.people.map((p) => p.id));
+  for (const id of cards.keys()) if (!ids.has(id)) cards.delete(id);
+  if (editor && !ids.has(editor.id)) editor = null;
 
-const LOOK_FIELDS = [
-  ['並び', { key: 'direction', choices: { column: '縦', row: '横' } }],
-  ['画像の形', { key: 'shape', choices: { circle: '丸', rounded: '角丸', square: '四角', tall: '縦長', standing: '立ち絵 (切り抜かない)' } }],
-  ['画像の大きさ', { key: 'size', min: 20, max: 800, unit: 'px' }],
-  ['間隔', { key: 'gap', min: 0, max: 100, unit: 'px' }],
-  ['話している人', { key: 'outline', label: '縁取る' }, { key: 'outlineColor', color: '縁取りの色' }],
-  ['話している人の動き', { key: 'motion', choices: { none: 'なし', blink: '点滅', bounce: 'ぴょこぴょこ' } }],
-  ['動きの速さ', { key: 'speed', min: 0.2, max: 2, step: 0.1, unit: '秒' }],
-  ['口パク', { key: 'lipSync', label: '「通常」と「話しているとき」の画像を交互に出す' }],
-  ['話していない人', { key: 'silent', choices: { show: 'そのまま', dim: '暗くする', hide: '隠す' } }],
-  ['名前', { key: 'names', label: '出す' }],
-  ['名前の見た目', { key: 'nameStyle', choices: { rounded: '角丸の背景', capsule: 'カプセル型の背景', outline: '縁取り', text: '文字だけ' } }],
-  ['文字', { key: 'nameColor', color: '文字の色' }, { key: 'nameSize', min: 8, max: 60, unit: 'px' }],
-  ['背景・縁取り', { key: 'nameBackColor', color: '背景・縁取りの色' }, { key: 'nameBackOpacity', min: 0, max: 100, unit: '%' }],
-  ['名前の位置 (左右)', { key: 'nameX', min: -200, max: 200, unit: 'px' }],
-  ['名前の位置 (上下)', { key: 'nameY', min: -200, max: 200, unit: 'px' }],
-];
+  const groups = { inCall: [], notInCall: [] };
+  for (const person of state.people) {
+    if (!cards.has(person.id)) cards.set(person.id, createCard(person.id));
+    const card = cards.get(person.id);
+    card.update(person);
+    const group = groups[person.inCall ? 'inCall' : 'notInCall'];
+    group.push(card.root);
+    if (editor?.id === person.id) {
+      editor.update(person);
+      group.editor = editor.root;
+    }
+  }
+  for (const [id, group] of Object.entries(groups)) {
+    arrange($(id), group.editor ? [...group, group.editor] : group);
+    $(`${id}Title`).hidden = !group.length;
+  }
+  $('noPeople').hidden = groups.inCall.length > 0;
+}
+
+// ---- デザイン ----
+
+// 選択肢の図。40 x 40
+const person = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}"/>`;
+const bar = (x, y, w) => `<rect x="${x}" y="${y}" width="${w}" height="5" rx="2" opacity=".5"/>`;
+const FIGURES = {
+  direction: {
+    column: [8, 20, 32].map((y) => person(10, y, 5) + bar(18, y - 2.5, 16)).join(''),
+    row: [7, 20, 33].map((x) => person(x, 15, 5) + bar(x - 5, 24, 10)).join(''),
+  },
+  shape: {
+    circle: person(20, 20, 14),
+    rounded: '<rect x="6" y="6" width="28" height="28" rx="7"/>',
+    square: '<rect x="6" y="6" width="28" height="28"/>',
+    tall: '<rect x="11" y="3" width="18" height="34"/>',
+    standing: `${person(20, 10, 8)}<path d="M8 38V30a10 10 0 0 1 24 0v8z"/>`,
+  },
+  motion: {
+    none: person(20, 20, 11),
+    blink: '<circle cx="20" cy="20" r="10" opacity=".35"/><path d="M20 2v4M20 34v4M2 20h4M34 20h4M7.3 7.3l2.8 2.8M29.9 29.9l2.8 2.8M7.3 32.7l2.8-2.8M29.9 10.1l2.8-2.8" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>',
+    bounce: `${person(20, 14, 11)}<ellipse cx="20" cy="35" rx="9" ry="2.5" opacity=".4"/>`,
+  },
+};
+
+function figure(key, value) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 40 40');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.innerHTML = FIGURES[key][value];
+  return svg;
+}
+
+// [見出し, 部品, 出す条件]。今の設定で意味のある項目だけを出す
+const LOOK_GROUPS = {
+  レイアウト: [
+    ['並び', [{ key: 'direction', choices: { column: '縦並び', row: '横並び' } }]],
+    ['画像の形', [{ key: 'shape', choices: { circle: '丸', rounded: '角丸四角', square: '四角', tall: '縦長', standing: '立ち絵' } }]],
+    ['大きさ', [{ key: 'size', min: 20, max: 800, unit: 'px' }]],
+    ['間隔', [{ key: 'gap', min: 0, max: 100, unit: 'px' }]],
+  ],
+  発話中の表示: [
+    ['動き', [{ key: 'motion', choices: { none: 'なし', blink: '点滅', bounce: 'ぴょこぴょこ' } }]],
+    ['動きの速さ', [{ key: 'speed', min: 0.2, max: 2, step: 0.1, unit: '秒' }], (look) => look.motion !== 'none'],
+    ['縁取り', [{ key: 'outline', toggle: true }, { key: 'outlineColor', color: true, when: (look) => look.outline }]],
+    ['口パク', [{ key: 'lipSync', toggle: true }]],
+    ['ほかの人', [{ key: 'silent', choices: { show: 'そのまま', dim: '暗くする', hide: '非表示' } }]],
+  ],
+  名前: [
+    ['名前の表示', [{ key: 'names', toggle: true }]],
+    ['スタイル', [{ key: 'nameStyle', choices: { rounded: '角丸背景', capsule: 'カプセル型背景', outline: '縁取り', text: '文字のみ' } }], (look) => look.names],
+    ['文字', [{ key: 'nameColor', color: true }, { key: 'nameSize', min: 8, max: 60, unit: 'px' }], (look) => look.names],
+    ['背景・縁取り', [{ key: 'nameBackColor', color: true }, { key: 'nameBackOpacity', min: 0, max: 100, unit: '%' }], (look) => look.names && look.nameStyle !== 'text'],
+    ['位置（左右）', [{ key: 'nameX', min: -200, max: 200, unit: 'px' }], (look) => look.names],
+    ['位置（上下）', [{ key: 'nameY', min: -200, max: 200, unit: 'px' }], (look) => look.names],
+  ],
+};
 
 // つまみを動かしている間は、続けて届く変更をまとめて送る
 let pendingLook = {};
@@ -215,91 +365,152 @@ function editLook(patch) {
   }, 80);
 }
 
-function createLookControl(title, { key, choices, label, color, min, max, step = 1, unit }) {
+function createLookControl(title, { key, choices, toggle, color, min, max, step = 1, unit }) {
+  const onSelect = (value) => editLook({ [key]: value });
   if (choices) {
-    const inputs = Object.entries(choices).map(([value, text]) => {
-      const input = element('input', { type: 'radio', name: key, value, onchange: () => editLook({ [key]: value }) });
-      return { input, root: element('label', {}, input, text) };
+    const hasFigure = Object.hasOwn(FIGURES, key);
+    const root = element('div', { className: hasFigure ? 'tiles' : 'segment', role: 'radiogroup', ariaLabel: title });
+    const update = radioGroup(root, {
+      name: key,
+      choices,
+      onSelect,
+      className: hasFigure ? 'tile' : '',
+      content: (value, text) => (hasFigure ? [figure(key, value), text] : [text]),
     });
-    return { nodes: inputs.map((i) => i.root), update: (value) => { for (const { input } of inputs) input.checked = input.value === value; } };
+    return { root, update };
   }
-  if (label) {
-    const input = element('input', { type: 'checkbox', onchange: () => editLook({ [key]: input.checked }) });
-    return { nodes: [element('label', {}, input, label)], update: (value) => { input.checked = value; } };
+  if (toggle) {
+    const input = element('input', { type: 'checkbox', ariaLabel: title, onchange: () => onSelect(input.checked) });
+    return { root: element('span', { className: 'switch' }, input), update: (value) => { input.checked = value; } };
   }
   if (color) {
-    const input = element('input', { type: 'color', ariaLabel: color, oninput: () => editLook({ [key]: input.value }) });
-    return { nodes: [input], update: (value) => { if (document.activeElement !== input) input.value = value; } };
+    const input = element('input', { type: 'color', ariaLabel: `${title}の色`, oninput: () => onSelect(input.value) });
+    return { root: input, update: (value) => { if (document.activeElement !== input) input.value = value; } };
   }
-  const text = element('span', { className: 'sub' });
-  const show = () => { text.textContent = `${input.value} ${unit}`; };
-  const input = element('input', { type: 'range', min, max, step, ariaLabel: title, oninput: () => { show(); editLook({ [key]: input.valueAsNumber }); } });
-  return { nodes: [input, text], update: (value) => {
+  const output = element('output');
+  const show = () => { output.textContent = `${input.value}${unit}`; };
+  const input = element('input', {
+    type: 'range',
+    min,
+    max,
+    step,
+    ariaLabel: title,
+    oninput: () => {
+      show();
+      onSelect(input.valueAsNumber);
+    },
+  });
+  return { root: element('div', { className: 'slider' }, input, output), update: (value) => {
     if (document.activeElement !== input) input.value = value;
     show();
   } };
 }
 
-const lookControls = LOOK_FIELDS.flatMap(([title, ...fields]) => {
-  const controls = fields.map((field) => ({ key: field.key, ...createLookControl(title, field) }));
-  $('lookFields').append(element('span', { text: title }), element('div', { className: 'row' }, ...controls.flatMap((c) => c.nodes)));
-  return controls;
+const lookUpdates = [];
+for (const [groupTitle, rows] of Object.entries(LOOK_GROUPS)) {
+  const fields = element('div', { className: 'fields' });
+  for (const [title, controls, when = () => true] of rows) {
+    const label = element('span', { text: title });
+    const content = element('div', { className: 'row' });
+    for (const control of controls) {
+      const { root, update } = createLookControl(title, control);
+      content.append(root);
+      lookUpdates.push((look) => {
+        update(look[control.key]);
+        if (control.when) root.hidden = !control.when(look);
+      });
+    }
+    lookUpdates.push((look) => {
+      label.hidden = !when(look);
+      content.hidden = label.hidden;
+    });
+    fields.append(label, content);
+  }
+  $('lookFields').append(element('h3', { className: 'group-title', text: groupTitle }), fields);
+}
+
+const updateLookMode = radioGroup($('lookMode'), {
+  name: 'lookMode',
+  choices: { off: 'StreamKit Overlayと同じ', on: 'カスタマイズ' },
+  onSelect: (value) => editLook({ enabled: value === 'on' }),
 });
 
 function renderLook() {
-  document.querySelector(`[name=look][value=${state.look.enabled ? 'on' : 'off'}]`).checked = true;
+  updateLookMode(state.look.enabled ? 'on' : 'off');
   $('lookFields').hidden = !state.look.enabled;
-  for (const { key, update } of lookControls) update(state.look[key]);
+  for (const update of lookUpdates) update(state.look);
 }
+
+// ---- サーバー ----
+
+const updateServerMode = radioGroup($('serverMode'), {
+  name: 'serverMode',
+  choices: { some: '選択したサーバーのみ表示', all: 'すべて表示' },
+  onSelect: (value) => post('/api/settings', { showAllServers: value === 'all' }),
+});
+
+function allowServer(id, allowed) {
+  // 今つながっていない Discord のサーバーは一覧に出ないが、その許可も残す
+  const others = state.allowedServers.filter((other) => other !== id);
+  post('/api/settings', { allowedServers: allowed ? [...others, id] : others });
+}
+
+const serverRows = new Map();
+
+function createServerRow(id) {
+  const input = element('input', { type: 'checkbox', onchange: () => allowServer(id, input.checked) });
+  const text = element('span');
+  return { root: element('label', {}, input, text), input, text };
+}
+
+function renderServers() {
+  updateServerMode(state.showAllServers ? 'all' : 'some');
+  $('serverList').hidden = state.showAllServers;
+  const word = $('filter').value.trim().toLowerCase();
+  const shown = state.servers.filter((server) => server.name.toLowerCase().includes(word));
+  arrange($('servers'), shown.map(({ id, name, allowed }) => {
+    if (!serverRows.has(id)) serverRows.set(id, createServerRow(id));
+    const { root, input, text } = serverRows.get(id);
+    input.checked = allowed;
+    text.textContent = name;
+    return root;
+  }));
+}
+$('filter').oninput = renderServers;
 
 // ---- 全体 ----
 
-function render() {
-  const needsClientId = !state.clientId && !state.hasBuiltinClientId;
-  $('connections').replaceChildren(...(
-    needsClientId ? [element('li', { className: 'bad', text: '先に、自分の Discord アプリの Client ID を入れてください。' })]
-      : state.connections.length ? state.connections.map(connectionRow)
-        : [element('li', { className: 'sub', text: 'Discord のデスクトップアプリを起動してください。' })]
-  ));
-  $('reconnect').hidden = needsClientId;
-  if (needsClientId || state.clientId) $('app').open = true;
-  if (document.activeElement !== $('clientId')) $('clientId').value = state.clientId;
-
-  document.querySelector(`[name=scope][value=${state.showAllServers ? 'all' : 'some'}]`).checked = true;
-  $('servers').hidden = state.showAllServers;
-  replaceList($('servers'), state.servers.map((s) => checkRow(s.id, s.name, s.allowed, (on) => allowServer(s.id, on))));
-  renderPeople();
-  renderLook();
-
-  $('autostartRow').hidden = state.autostart === null;
-  $('autostart').checked = Boolean(state.autostart);
-}
-
 $('url').value = `${location.origin}/`;
+$('url').onfocus = () => $('url').select();
+$('copy').append(icon('copy'), 'コピー');
 $('copy').onclick = () => copyText($('copy'), $('url').value);
-for (const radio of document.querySelectorAll('[name=look]')) {
-  radio.onchange = () => editLook({ enabled: radio.value === 'on' });
-}
+$('reconnect').append(icon('refresh-cw'), '再接続');
 $('reconnect').onclick = () => post('/api/reconnect');
+$('quit').append(icon('power'), 'voice-overlayを終了');
+$('quit').onclick = () => post('/api/quit');
+$('autostart').onchange = () => post('/api/autostart', { enabled: $('autostart').checked });
 $('clientForm').onsubmit = async (e) => {
   e.preventDefault();
   const ok = await post('/api/settings', { clientId: $('clientId').value.trim() });
-  $('clientError').textContent = ok ? '' : '数字だけの Client ID を入れてください。';
+  $('clientError').textContent = ok ? '' : 'Client IDは数字のみで入力してください。';
 };
-for (const radio of document.querySelectorAll('[name=scope]')) {
-  radio.onchange = () => post('/api/settings', { showAllServers: radio.value === 'all' });
-}
-$('autostart').onchange = () => post('/api/autostart', { enabled: $('autostart').checked });
-$('quit').onclick = () => post('/api/quit');
 
 const events = new EventSource('/settings/events');
 events.onmessage = (e) => {
   state = JSON.parse(e.data);
   document.querySelector('main').hidden = false;
+  $('chips').hidden = false;
   $('offline').hidden = true;
-  render();
+  renderConnections();
+  renderPeople();
+  renderLook();
+  renderServers();
+  if (document.activeElement !== $('clientId')) $('clientId').value = state.clientId;
+  $('autostartRow').hidden = state.autostart === null;
+  $('autostart').checked = Boolean(state.autostart);
 };
 events.onerror = () => {
   document.querySelector('main').hidden = true;
+  $('chips').hidden = true;
   $('offline').hidden = false;
 };

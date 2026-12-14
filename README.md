@@ -1,6 +1,6 @@
-# voice-overlay
+# Discordオーバーレイを1つのURLで済ませるやつ
 
-Discordのボイスチャットの参加者を、OBSの配信画面に表示するツールです。
+Discordのボイスチャットの参加者を、OBSの配信画面に表示するツール「voice-overlay」です。
 
 ![通常の表示](docs/user_guide/images/overlay.png)
 ![立ち絵での表示](docs/user_guide/images/standing.png)

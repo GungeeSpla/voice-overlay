@@ -1,5 +1,5 @@
 // 通話の状態と設定から、画面に出す内容を組み立てる
-const DM = { id: 'dm', name: 'DM・グループ通話' };
+const DM = { id: 'dm', name: 'DM・グループDM' };
 
 // 設定画面で出す名前。配信に映す名前は StreamKit に合わせるので、別に決めている
 const nameOf = (state) => state.nick || state.user.global_name || state.user.username;
@@ -68,7 +68,7 @@ export function settingsState(sessions, settings) {
     connections: sessions
       .filter((session) => session.user || session.status === 'error')
       .map((session) => ({
-        user: session.user?.name ?? null,
+        user: session.user,
         status: session.status,
         error: session.error,
         channel: session.channel && {

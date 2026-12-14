@@ -10,6 +10,7 @@ const PAGES = {
   '/overlay.js': ['overlay.js', 'text/javascript; charset=utf-8'],
   '/settings': ['settings.html', HTML],
   '/settings.js': ['settings.js', 'text/javascript; charset=utf-8'],
+  '/icons.js': ['icons.js', 'text/javascript; charset=utf-8'],
 };
 
 /**

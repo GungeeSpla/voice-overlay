@@ -25,7 +25,7 @@ export class RpcClient {
     socket.on('error', () => {}); // 直後に close が来るので、そちらで扱う
     socket.on('data', (chunk) => this.#onData(chunk));
     socket.on('close', () => {
-      this.#fail(new Error('Discord との接続が切れました'));
+      this.#fail(new Error('Discordとの接続が切れました'));
       this.onClose();
     });
     this.#write(OP.HANDSHAKE, { v: 1, client_id: clientId });
@@ -35,7 +35,7 @@ export class RpcClient {
   request(cmd, args = {}, evt) {
     const nonce = crypto.randomUUID();
     return new Promise((resolve, reject) => {
-      if (this.#socket.destroyed) return reject(new Error('Discord との接続が切れています'));
+      if (this.#socket.destroyed) return reject(new Error('Discordとの接続が切れています'));
       this.#pending.set(nonce, { resolve, reject });
       this.#write(OP.FRAME, { cmd, args, evt, nonce });
     });
@@ -75,7 +75,7 @@ export class RpcClient {
     if (op === OP.PING) return this.#write(OP.PONG, message);
     if (op === OP.CLOSE) {
       this.#fail(Object.assign(
-        new Error(`Discord が接続を断りました: ${message.code} ${message.message}`),
+        new Error(`Discordに接続を拒否されました: ${message.code} ${message.message}`),
         { rejected: true },
       ));
       this.close();
@@ -90,7 +90,7 @@ export class RpcClient {
     if (!waiter) return;
     this.#pending.delete(message.nonce);
     if (message.evt === 'ERROR') {
-      waiter.reject(new Error(`${message.cmd} 失敗: ${message.data?.code} ${message.data?.message}`));
+      waiter.reject(new Error(`${message.cmd}に失敗しました: ${message.data?.code} ${message.data?.message}`));
     } else {
       waiter.resolve(message.data);
     }
