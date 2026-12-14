@@ -4,6 +4,7 @@ import { createApp } from './app.js';
 import { isPackaged } from './assets.js';
 import { log, openLog } from './log.js';
 import { createAutostart, openInBrowser, showError } from './windows.js';
+import { showTray } from './tray.js';
 
 const background = process.argv.includes('--background'); // 自動起動のときは設定画面を開かない
 
@@ -51,6 +52,7 @@ async function main() {
     openLog(path.join(dataDir, 'log.txt'));
     log(`起動しました: ${settingsUrl}`);
     app.start();
+    showTray({ onOpen: () => openInBrowser(settingsUrl), onQuit: () => process.exit(0) });
     if (!background) openInBrowser(settingsUrl);
   });
 }
