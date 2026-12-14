@@ -24,8 +24,8 @@ Client ID は公開してよい値です。**Client Secret は、コードにも
 
 1. 相手の Discord のユーザー名を聞く。アカウントを使い分けている人には両方を聞く。
 2. 開発者ページでアプリを開き、**アプリケーションテスター** (英語表示では App Testers) でユーザー名を入れ、**招待** を押す。相手のアカウントには、メールアドレスの登録が必要。
-3. 相手に承認してもらう。承認が済むまでは、一覧に「保留中の招待」と出る。その間、相手の設定画面に `invalid_scope` と出る。
-4. exe と [導入](../user_guide/01_setup.md) を渡す。
+3. 相手に、届いたメールの「招待を承諾する」を押してもらう。メールの件名は「Discordゲーム試験への招待」で、2週間で期限が切れる。承認が済むまでは、一覧に「保留中の招待」と出る。その間、相手の設定画面に `invalid_scope` と出る。
+4. [導入](../user_guide/01_setup.md) のページを案内する。
 
 ## exe を作る
 
@@ -35,10 +35,18 @@ npm test
 npm run build
 ```
 
-`dist/voice-overlay.exe` ができます。Node.js を含むため、約 90 MB あります。
+`dist/` に `voice-overlay.exe` (Node.js を含むため約 90 MB) と `NODE_LICENSE.txt` ができます。voice-overlay を `dist/` から起動しているときは、先に終了してください。
 
 - ビルド中の `warning: The signature seems corrupted!` は、元の `node.exe` の署名が、書き換えで無効になることを示すもので、動作に影響はない
 - 署名がないため、使う人の PC で Windows の警告が出ることがある。なくすには、有料のコード署名などが必要
+
+## GitHub で配る
+
+```
+gh release create v0.1.0 dist/voice-overlay.exe dist/NODE_LICENSE.txt
+```
+
+タグの番号は `package.json` の `version` に合わせます。説明書のリンクは、いつも最新の版を指します。
 
 ## 配る前の確認
 

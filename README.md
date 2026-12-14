@@ -11,6 +11,10 @@ Discord で今入っている通話の参加者を、OBS の配信画面に映�
 
 ## 使いたい人へ
 
+**[ダウンロード](https://github.com/GungeeSpla/voice-overlay/releases/latest/download/voice-overlay.exe)** (Windows 10 / 11、約 90 MB)
+
+Discord の決まりで、使う前に[登録の作業](docs/user_guide/01_setup.md#1-どちらの方法で使うかを確かめる)が必要です。
+
 1. [導入](docs/user_guide/01_setup.md)
 2. [OBS に映す](docs/user_guide/02_obs.md)
 3. [困ったとき](docs/user_guide/03_troubleshooting.md)
@@ -19,3 +23,9 @@ Discord で今入っている通話の参加者を、OBS の配信画面に映�
 
 - [配布の手引き](docs/maintainer_guide/distribution.md)
 - [開発の手引き](docs/maintainer_guide/development.md)
+
+## ライセンス
+
+[MIT](LICENSE)。exe には Node.js が含まれます。そのライセンスは、[配布ページ](https://github.com/GungeeSpla/voice-overlay/releases/latest)の `NODE_LICENSE.txt` にあります。
+
+Discord 社とは関係のない、個人が作ったアプリです。

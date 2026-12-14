@@ -42,4 +42,10 @@ fs.writeFileSync(exe, binary);
 await inject(exe, 'NODE_SEA_BLOB', fs.readFileSync(blob), {
   sentinelFuse: 'NODE_SEA_FUSE_fce680ab2cc467b6e072b8b5df1996b2',
 });
+
+// exe に Node.js を含めて配るので、そのライセンスも一緒に配る
+const license = await fetch(`https://raw.githubusercontent.com/nodejs/node/${process.version}/LICENSE`);
+if (!license.ok) throw new Error(`Node.js のライセンスを取得できません: ${license.status}`);
+fs.writeFileSync(path.join(dist, 'NODE_LICENSE.txt'), await license.text());
+
 console.log(`${exe} (${(fs.statSync(exe).size / 1024 / 1024).toFixed(0)} MB)`);
