@@ -9,10 +9,14 @@ export const DEFAULT_LOOK = {
   gap: 8,
   outline: true, // 話している人の縁取り
   outlineColor: '#3ba53b',
+  glow: false, // 話している人を outlineColor で光らせる
   motion: 'none', // 話している人の動き: none | blink | bounce
   speed: 0.6, // 動きの1往復にかかる秒数
   lipSync: false, // 話している間、通常の画像と話しているときの画像を交互に出す
+  imageFade: false, // 登録した画像を滑らかに切り替える。lipSync のときは使わない
   silent: 'show', // 話していない人: show | dim | hide
+  enterFade: false, // 入退室のとき、現れ方・消え方とほかの人の移動を滑らかにする
+  muteIcon: false,
   names: true,
   nameStyle: 'rounded', // rounded | capsule | outline | text
   nameColor: '#ffffff',
@@ -37,10 +41,14 @@ export const LOOK_VALIDATORS = {
   gap: range(0, 200),
   outline: isBoolean,
   outlineColor: isColor,
+  glow: isBoolean,
   motion: oneOf('none', 'blink', 'bounce'),
   speed: range(0.2, 3),
   lipSync: isBoolean,
+  imageFade: isBoolean,
   silent: oneOf('show', 'dim', 'hide'),
+  enterFade: isBoolean,
+  muteIcon: isBoolean,
   names: isBoolean,
   nameStyle: oneOf('rounded', 'capsule', 'outline', 'text'),
   nameColor: isColor,

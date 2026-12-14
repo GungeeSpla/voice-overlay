@@ -1,4 +1,5 @@
 // 配信に映すページ。要素・クラス名・style は StreamKit と同じにする (index.html の説明を参照)
+import { icon } from './icons.js';
 
 const DEFAULTS = {
   text_color: '#ffffff',
@@ -103,7 +104,42 @@ function setAttribute(element, name, value) {
   if (element.getAttribute(name) !== value) element.setAttribute(name, value);
 }
 
-function updateRow({ li, img, name }, member, look) {
+/** ミュート中の人のアイコンに印を重ねる。使わないときは要素を置かない */
+function updateMuteIcon(row, member, look) {
+  const isDeaf = member.deaf || member.self_deaf;
+  const isMuted = isDeaf || member.mute || member.self_mute;
+  const iconName = look?.muteIcon && isMuted ? (isDeaf ? 'headphone-off' : 'mic-off') : null;
+  if (row.muteIcon?.dataset.icon === iconName) return;
+  row.muteIcon?.remove();
+  row.muteIcon = null;
+  if (!iconName) return;
+  row.muteIcon = Object.assign(document.createElement('span'), { className: 'vo_mute_icon' });
+  row.muteIcon.dataset.icon = iconName;
+  row.muteIcon.append(icon(iconName));
+  row.img.after(row.muteIcon);
+}
+
+const FADE = 200;
+const MOVE = 300;
+
+/** 切り替わる前の画像を上に重ねて、薄くしていく */
+function fadeImage({ li, img }) {
+  const old = img.cloneNode();
+  old.classList.add('vo_fading');
+  Object.assign(old.style, {
+    left: `${img.offsetLeft}px`, top: `${img.offsetTop}px`, width: `${img.offsetWidth}px`, height: `${img.offsetHeight}px`,
+  });
+  li.append(old);
+  // ぴょこぴょこの途中でも位置がずれないように、動きの進み具合をそろえる
+  const [motion] = img.getAnimations().filter((a) => a instanceof CSSAnimation);
+  const [oldMotion] = old.getAnimations().filter((a) => a instanceof CSSAnimation);
+  if (motion && oldMotion) oldMotion.currentTime = motion.currentTime;
+  old.animate([{ opacity: 1 }, { opacity: 0 }], { duration: FADE, fill: 'forwards' });
+  setTimeout(() => old.remove(), FADE);
+}
+
+function updateRow(row, member, look) {
+  const { li, img, name } = row;
   const hasMotion = look && look.motion !== 'none';
   setAttribute(li, 'class', classes(
     'Voice_voiceState__OCoZh',
@@ -127,8 +163,11 @@ function updateRow({ li, img, name }, member, look) {
     options.small_avatars && 'Voice_smallAvatarAvatar__gX9I5',
     'voice_avatar',
   ));
-  setAttribute(img, 'src', imageUrl(member, look));
+  const src = imageUrl(member, look);
+  if (look?.imageFade && !look.lipSync && img.complete && img.hasAttribute('src') && img.getAttribute('src') !== src) fadeImage(row);
+  setAttribute(img, 'src', src);
   setAttribute(img, 'alt', '');
+  updateMuteIcon(row, member, look);
   if (!name) return;
   if (name.textContent !== member.name) name.textContent = member.name;
   // 「見た目」を使うときは、要素に直接書くと CSS が負けるので書かない
@@ -154,6 +193,9 @@ function applyLook(look) {
     `vo_motion_${look.motion}`,
     `vo_silent_${look.silent}`,
     look.outline && 'vo_outline',
+    look.glow && 'vo_glow',
+    look.imageFade && 'vo_image_fade',
+    look.enterFade && 'vo_enter_fade',
     `vo_name_${look.names ? look.nameStyle : 'none'}`,
   ));
   const variables = {
@@ -182,9 +224,17 @@ function render({ members, look }) {
       return a.name.localeCompare(b.name);
     });
   const ids = new Set(shown.map((member) => member.id));
+  const isChanged = [...rows.keys()].join() !== shown.map((member) => member.id).join();
+  const before = look?.enterFade && isChanged
+    ? new Map([...rows].map(([id, { li }]) => [id, {
+      rect: li.getBoundingClientRect(),
+      offset: { left: li.offsetLeft, top: li.offsetTop, width: li.offsetWidth, height: li.offsetHeight },
+    }]))
+    : null;
   for (const [id, row] of rows) {
     if (ids.has(id)) continue;
-    row.li.remove();
+    if (before) leave(row.li, before.get(id).offset);
+    else row.li.remove();
     rows.delete(id);
   }
   shown.forEach((member, i) => {
@@ -193,6 +243,38 @@ function render({ members, look }) {
     updateRow(row, member, look);
     if (list.children[i] !== row.li) list.insertBefore(row.li, list.children[i] ?? null);
   });
+  // Map の並びも表示の順にそろえ、次に変わったかどうかを比べられるようにする
+  for (const { id } of shown) {
+    const row = rows.get(id);
+    rows.delete(id);
+    rows.set(id, row);
+  }
+  if (before) moveRows(before);
+}
+
+/** 退室した人は、その場に残したまま薄くして消す。ほかの人の並びには影響させない */
+function leave(li, offset) {
+  list.append(li); // 表示中の人が先頭から並ぶように、後ろへ移す
+  li.classList.add('vo_leaving');
+  for (const [key, value] of Object.entries(offset)) li.style[key] = `${value}px`;
+  li.animate([{ opacity: 1 }, { opacity: 0 }], { duration: MOVE, fill: 'forwards' });
+  setTimeout(() => li.remove(), MOVE);
+}
+
+/** 入室した人は薄い状態から現し、ほかの人は前の位置から動かす */
+function moveRows(before) {
+  const zoom = Number(document.getElementById('root').style.zoom) || 1;
+  for (const [id, row] of rows) {
+    const from = before.get(id)?.rect;
+    if (!from) {
+      row.li.animate([{ opacity: 0 }, { opacity: 1 }], { duration: MOVE });
+      continue;
+    }
+    row.moving?.cancel(); // 動いている途中なら、今見えている位置から動かし直す
+    const to = row.li.getBoundingClientRect();
+    const [x, y] = [(from.left - to.left) / zoom, (from.top - to.top) / zoom];
+    if (x || y) row.moving = row.li.animate([{ transform: `translate(${x}px, ${y}px)` }, { transform: 'none' }], { duration: MOVE, easing: 'ease-out' });
+  }
 }
 
 let state = { members: [], look: null };
@@ -206,9 +288,11 @@ const previewSpeaking = new Map();
 function previewState({ members, look }) {
   const sample = (id, name) => ({ id, name, avatar: null, discriminator: id, images: null, order: null });
   const people = members.length ? members : [sample('1', 'ユーザー 1'), sample('2', 'ユーザー 2'), sample('3', 'ユーザー 3')];
+  // ミュートの印は、誰もミュートしていなくても見え方が分かるように、最後の人に付ける
+  const showMute = look?.muteIcon && people.length > 1 && !people.some((m) => m.mute || m.self_mute || m.deaf || m.self_deaf);
   return {
     look,
-    members: people.map((member, i) => ({ ...member, speaking: previewSpeaking.get(member.id) ?? (member.speaking || i === 0) })),
+    members: people.map((member, i) => ({ ...member, ...(showMute && i === people.length - 1 && { self_mute: true }), speaking: previewSpeaking.get(member.id) ?? (member.speaking || i === 0) })),
   };
 }
 // 大きな立ち絵でも全体が見えるように縮める

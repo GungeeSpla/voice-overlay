@@ -330,6 +330,7 @@ test('人ごとの名前・画像・順番を変えられる', async (t) => {
   assert.equal(overlay.data.look, null); // 初期状態は StreamKit と同じ見た目
   assert.equal(await post('/api/look', { size: 99999 }), 400);
   assert.equal(await post('/api/look', { align: 'middle' }), 400);
+  for (const key of ['glow', 'imageFade', 'enterFade', 'muteIcon']) assert.equal(await post('/api/look', { [key]: 'on' }), 400);
   assert.equal(await post('/api/look', { outlineColor: 'red;}' }), 400);
   await post('/api/look', { enabled: true, shape: 'standing', size: 400 });
   await until(() => overlay.data.look?.size === 400);

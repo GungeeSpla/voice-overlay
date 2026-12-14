@@ -356,9 +356,16 @@ const LOOK_GROUPS = {
   発話中の表示: [
     ['動き', [{ key: 'motion', choices: { none: 'なし', blink: '点滅', bounce: 'ぴょこぴょこ' } }]],
     ['動きの速さ', [{ key: 'speed', min: 0.2, max: 2, step: 0.1, unit: '秒' }], (look) => look.motion !== 'none'],
-    ['縁取り', [{ key: 'outline', toggle: true }, { key: 'outlineColor', color: true, when: (look) => look.outline }]],
+    ['縁取り', [{ key: 'outline', toggle: true }]],
+    ['光らせる', [{ key: 'glow', toggle: true }]],
+    ['縁取り・光の色', [{ key: 'outlineColor', color: true }], (look) => look.outline || look.glow],
     ['口パク', [{ key: 'lipSync', toggle: true }]],
+    ['画像のフェード', [{ key: 'imageFade', toggle: true }], (look) => !look.lipSync],
     ['ほかの人', [{ key: 'silent', choices: { show: 'そのまま', dim: '暗くする', hide: '非表示' } }]],
+  ],
+  'ミュート・入退室': [
+    ['ミュートの表示', [{ key: 'muteIcon', toggle: true }]],
+    ['入退室のフェード', [{ key: 'enterFade', toggle: true }]],
   ],
   名前: [
     ['名前の表示', [{ key: 'names', toggle: true }]],

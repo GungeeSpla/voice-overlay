@@ -69,12 +69,28 @@ body { background-color: initial; font-family: var(--font-primary), sans-serif; 
 :where(.vo_shape_standing .vo_has_image) .Voice_avatar__htiqH { border-radius: 0; height: var(--vo-size); object-fit: contain; width: auto; }
 
 /* 立ち絵の輪郭にも沿うように、枠線ではなく影で縁取る */
-:where(.vo_outline .wrapper_speaking) .Voice_avatar__htiqH { filter: drop-shadow(2px 0 0 var(--vo-outline)) drop-shadow(-2px 0 0 var(--vo-outline)) drop-shadow(0 2px 0 var(--vo-outline)) drop-shadow(0 -2px 0 var(--vo-outline)); }
+:where(.vo_outline) { --vo-outline-filter: drop-shadow(2px 0 0 var(--vo-outline)) drop-shadow(-2px 0 0 var(--vo-outline)) drop-shadow(0 2px 0 var(--vo-outline)) drop-shadow(0 -2px 0 var(--vo-outline)); }
+:where(.vo_glow) { --vo-glow-filter: drop-shadow(0 0 var(--vo-glow-size) var(--vo-outline)) drop-shadow(0 0 var(--vo-glow-size) var(--vo-outline)); --vo-glow-size: clamp(5px, calc(var(--vo-size) * .08), 16px); }
+:where(.vo_glow) .Voice_avatar__htiqH { transition: filter .2s; }
+:where(.vo_outline .wrapper_speaking, .vo_glow .wrapper_speaking) .Voice_avatar__htiqH { filter: var(--vo-outline-filter,) var(--vo-glow-filter,); }
 :where(.vo_silent_dim li:not(.wrapper_speaking)) .Voice_avatar__htiqH { filter: brightness(50%); }
 :where(.vo_motion_blink .vo_moving) .Voice_avatar__htiqH { animation: vo-blink var(--vo-speed) ease-in-out infinite; }
 :where(.vo_motion_bounce .vo_moving) .Voice_avatar__htiqH { animation: vo-bounce var(--vo-speed) ease-in-out infinite; }
 @keyframes vo-blink { 50% { opacity: .35; } }
 @keyframes vo-bounce { 50% { transform: translateY(min(-8px, calc(var(--vo-size) * -.06))); } }
+
+/* 退室した人と、切り替わる前の画像は、消えるまで元の場所に重ねておく */
+:where(.vo_enter_fade) .Voice_voiceStates__a121W { position: relative; }
+:where(.vo_image_fade) .Voice_voiceState__OCoZh { position: relative; }
+:where(.vo_leaving, .vo_fading) { position: absolute !important; pointer-events: none; }
+
+/* アイコンの右下に重ねる。横並びの立ち絵は、幅が画像ごとに違うので中央に置く */
+:where(.vo_look) { --vo-badge: clamp(16px, calc(var(--vo-size) * .36), 40px); --vo-width: var(--vo-size); }
+:where(.vo_shape_standing) { --vo-width: min(var(--vo-size), 120px); }
+:where(.vo_shape_standing .vo_has_image) { --vo-width: var(--vo-badge); }
+.vo_mute_icon { align-self: flex-end; background: #1e2124; border-radius: 50%; box-sizing: border-box; color: #f23f43; flex: none; height: var(--vo-badge); margin-left: calc(-8px - var(--vo-badge)); padding: calc(var(--vo-badge) * .18); width: var(--vo-badge); z-index: 1; }
+:where(.vo_direction_row) .vo_mute_icon { align-self: center; margin: calc(-8px - var(--vo-badge)) 0 0; transform: translateX(calc((var(--vo-width) - var(--vo-badge)) / 2)); }
+.vo_mute_icon svg { display: block; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 2.5; }
 
 :where(.vo_name_capsule) .Voice_name__TALd9 { border-radius: 999px; padding: .2em .8em; }
 :where(.vo_name_outline) .Voice_name__TALd9 { background: none; text-shadow: 2px 0 var(--vo-name-back), -2px 0 var(--vo-name-back), 0 2px var(--vo-name-back), 0 -2px var(--vo-name-back), 1.4px 1.4px var(--vo-name-back), -1.4px 1.4px var(--vo-name-back), 1.4px -1.4px var(--vo-name-back), -1.4px -1.4px var(--vo-name-back); }
