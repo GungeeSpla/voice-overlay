@@ -55,6 +55,8 @@ export function settingsState(sessions, settings) {
   for (const session of sessions) {
     for (const state of session.members.values()) {
       const { id, avatar, discriminator } = state.user;
+      // 同じ人の名前が Discord によって違うことがある。配信と同じく、番号が小さい接続口のものを使う
+      if (people.get(id)?.inCall) continue;
       people.set(id, { label: nameOf(state), inCall: true, avatar, discriminator });
     }
   }

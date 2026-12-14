@@ -340,3 +340,22 @@ test('人ごとの名前・画像・順番を変えられる', async (t) => {
   createApp({ dataDir, pipePaths: [] });
   assert.deepEqual(fs.readdirSync(path.join(dataDir, 'images')), []);
 });
+
+test('2つの Discord が同じ通話にいるときは、番号が小さい接続口の名前を使う', async (t) => {
+  const call = (nick) => ({ a: { name: 'a', guild_id: null, voice_states: [person(ID(1), nick)] } });
+  const { app, fakes, names, settings } = await setup(t, {
+    settings: { showAllServers: true },
+    discords: [
+      { user: { id: ID(51), username: 'stable' }, channels: call('いぬ') },
+      { user: { id: ID(52), username: 'ptb' }, channels: call('inu') },
+    ],
+  });
+  for (const discord of fakes) {
+    discord.selected = 'a';
+    await discord.listen();
+  }
+  app.start();
+  await until(() => settings.data?.connections.filter((c) => c.channel).length === 2);
+  assert.equal(names(), 'いぬ');
+  assert.deepEqual(settings.data.people.map((p) => p.label), ['いぬ']);
+});
