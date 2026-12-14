@@ -37,6 +37,8 @@
 
 ```css
 .voice_states { display: flex; flex-wrap: wrap; gap: 12px; }
+.voice_state { display: flex; }
+.voice_username { white-space: nowrap; }
 ```
 
 **話していない人を薄くする**
