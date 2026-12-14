@@ -3,9 +3,10 @@ import path from 'node:path';
 import { Auth } from './auth.js';
 import { BUILTIN_CLIENT_ID } from './config.js';
 import { Fonts } from './fonts.js';
+import { Images } from './images.js';
 import { createServer } from './server.js';
 import { Settings } from './settings.js';
-import { overlayMembers, settingsState } from './view.js';
+import { overlayState, settingsState } from './view.js';
 import { VoiceWatcher } from './voice.js';
 
 export function createApp({
@@ -29,10 +30,15 @@ export function createApp({
 
   const fonts = new Fonts({ dir: path.join(dataDir, 'fonts'), fetch });
 
+  const images = new Images(path.join(dataDir, 'images'));
+  images.clean(new Set(Object.values(settings.values.people).flatMap((p) => [p.idle, p.speaking, p.muted])));
+
   const web = createServer({
     readFont: (name) => fonts.read(name),
+    readImage: (name) => images.read(name),
+    saveImage: (data) => images.save(data),
     streams: {
-      '/events': () => overlayMembers(watcher.sessions, settings.values),
+      '/events': () => overlayState(watcher.sessions, settings.values),
       '/settings/events': () => ({
         ...settingsState(watcher.sessions, settings.values),
         hasBuiltinClientId: builtinClientId !== '',
@@ -44,6 +50,18 @@ export function createApp({
         const before = clientId();
         if (!settings.update(patch)) return false;
         if (clientId() !== before) watcher.restart(clientId());
+        web.broadcast();
+      },
+      '/api/look': (patch) => {
+        if (!settings.updateLook(patch)) return false;
+        web.broadcast();
+      },
+      '/api/person': ({ id, label, patch }) => {
+        if (!settings.updatePerson(id, label, patch)) return false;
+        web.broadcast();
+      },
+      '/api/order': ({ id, label, position }) => {
+        if (!settings.movePerson(id, label, position)) return false;
         web.broadcast();
       },
       '/api/reconnect': () => watcher.restart(clientId()),

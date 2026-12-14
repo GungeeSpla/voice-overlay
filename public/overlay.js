@@ -35,6 +35,11 @@ function rgba(color, opacity) {
 }
 
 const options = readOptions(location.search);
+// StreamKit にない指定。only: その人だけを映す / preview: 設定画面の中の見本
+const params = new URLSearchParams(location.search);
+const only = params.get('only');
+const isPreview = params.has('preview');
+
 const list = document.querySelector('ul');
 const rows = new Map();
 
@@ -66,10 +71,27 @@ function createRow() {
   );
   const name = document.createElement('span');
   name.className = 'Voice_name__TALd9';
-  Object.assign(name.style, nameStyle);
   user.append(name);
   li.append(user);
   return { li, img, name };
+}
+
+// 発話のたびに読み込みを待たないよう、登録された画像は先に読んでおく
+const preloaded = new Map();
+
+let mouthOpen = true; // 口パクの今の状態
+
+/** 登録された画像があればそれを、なければ Discord のアイコンを返す */
+function imageUrl(member, look) {
+  if (!member.images) return avatarUrl(member);
+  const { idle, speaking, muted } = member.images;
+  for (const name of [idle, speaking, muted]) {
+    if (name && !preloaded.has(name)) preloaded.set(name, Object.assign(new Image(), { src: `/images/${name}` }));
+  }
+  const isMuted = member.mute || member.self_mute || member.deaf || member.self_deaf;
+  const showSpeaking = member.speaking && (mouthOpen || !look?.lipSync);
+  const name = (isMuted && muted) || (showSpeaking && speaking) || idle;
+  return name ? `/images/${name}` : avatarUrl(member);
 }
 
 // 変わったところだけ書き換える。発話のたびに画像を読み直したり、CSS のアニメーションを止めたりしないため
@@ -77,7 +99,7 @@ function setAttribute(element, name, value) {
   if (element.getAttribute(name) !== value) element.setAttribute(name, value);
 }
 
-function updateRow({ li, img, name }, member) {
+function updateRow({ li, img, name }, member, look) {
   setAttribute(li, 'class', classes(
     'Voice_voiceState__OCoZh',
     options.small_avatars && 'Voice_smallAvatar__tPOas',
@@ -88,6 +110,9 @@ function updateRow({ li, img, name }, member) {
     member.speaking && 'wrapper_speaking',
     member.owner && 'is_widget_owner',
     'voice_state',
+    // ここから下は StreamKit にないクラス。画像を登録した人にだけ付ける
+    member.images && 'vo_has_image',
+    member.images?.speaking && 'vo_has_speaking_image',
   ));
   setAttribute(li, 'data-userid', member.id);
   setAttribute(img, 'class', classes(
@@ -96,15 +121,56 @@ function updateRow({ li, img, name }, member) {
     options.small_avatars && 'Voice_smallAvatarAvatar__gX9I5',
     'voice_avatar',
   ));
-  setAttribute(img, 'src', avatarUrl(member));
+  setAttribute(img, 'src', imageUrl(member, look));
   setAttribute(img, 'alt', '');
-  if (name && name.textContent !== member.name) name.textContent = member.name;
+  if (!name) return;
+  if (name.textContent !== member.name) name.textContent = member.name;
+  // 「見た目」を使うときは、要素に直接書くと CSS が負けるので書かない
+  if (look) name.removeAttribute('style');
+  else if (!name.hasAttribute('style')) Object.assign(name.style, nameStyle);
 }
 
-function render(members) {
+/** 設定画面の「見た目」を、body のクラスと CSS の変数にする。使わないときは何も付けない */
+function applyLook(look) {
+  if (!look) {
+    if (document.body.hasAttribute('class')) {
+      document.body.removeAttribute('class');
+      document.body.getAttribute('style'); // Chromium では、先に読まないと空の style が残る
+      document.body.removeAttribute('style');
+    }
+    return;
+  }
+  setAttribute(document.body, 'class', classes(
+    'vo_look',
+    `vo_direction_${look.direction}`,
+    `vo_shape_${look.shape}`,
+    `vo_motion_${look.motion}`,
+    `vo_silent_${look.silent}`,
+    look.outline && 'vo_outline',
+    `vo_name_${look.names ? look.nameStyle : 'none'}`,
+  ));
+  const variables = {
+    size: `${look.size}px`,
+    gap: `${look.gap}px`,
+    outline: look.outlineColor,
+    speed: `${look.speed}s`,
+    'name-color': look.nameColor,
+    'name-back': rgba(look.nameBackColor, look.nameBackOpacity / 100),
+    'name-size': `${look.nameSize}px`,
+    'name-x': `${look.nameX}px`,
+    'name-y': `${look.nameY}px`,
+  };
+  for (const [key, value] of Object.entries(variables)) document.body.style.setProperty(`--vo-${key}`, value);
+}
+
+function render({ members, look }) {
+  applyLook(look);
+  const speakingOnly = options.limit_speaking || look?.silent === 'hide';
   const shown = members
-    .filter((member) => !options.limit_speaking || member.speaking)
+    .filter((member) => (!speakingOnly || member.speaking) && (!only || member.id === only))
     .sort((a, b) => {
+      // 順番を決めた人が先。ほかの人は StreamKit と同じ並べ方
+      if (a.order !== b.order) return (a.order ?? Infinity) - (b.order ?? Infinity);
       if (options.streamer_avatar_first && a.owner !== b.owner) return a.owner ? -1 : 1;
       return a.name.localeCompare(b.name);
     });
@@ -117,11 +183,56 @@ function render(members) {
   shown.forEach((member, i) => {
     if (!rows.has(member.id)) rows.set(member.id, createRow());
     const row = rows.get(member.id);
-    updateRow(row, member);
+    updateRow(row, member, look);
     if (list.children[i] !== row.li) list.insertBefore(row.li, list.children[i] ?? null);
   });
 }
 
+let state = { members: [], look: null };
+function update() {
+  render(isPreview ? previewState(state) : state);
+  if (isPreview) fitPreview();
+}
+
+// 設定画面の見本。通話中ならその参加者、そうでなければ仮の参加者を出す。クリックで「話している」を切り替える
+const previewSpeaking = new Map();
+function previewState({ members, look }) {
+  const sample = (id, name) => ({ id, name, avatar: null, discriminator: id, images: null, order: null });
+  const people = members.length ? members : [sample('1', 'ユーザー 1'), sample('2', 'ユーザー 2'), sample('3', 'ユーザー 3')];
+  return {
+    look,
+    members: people.map((member, i) => ({ ...member, speaking: previewSpeaking.get(member.id) ?? (member.speaking || i === 0) })),
+  };
+}
+// 大きな立ち絵でも全体が見えるように縮める
+function fitPreview() {
+  const root = document.getElementById('root');
+  root.style.zoom = 1;
+  const { scrollHeight } = document.documentElement;
+  root.style.zoom = Math.min(1, innerHeight / scrollHeight);
+}
+if (isPreview) {
+  list.addEventListener('load', fitPreview, true); // 画像の大きさは読み込むまで分からない
+  list.addEventListener('click', (e) => {
+    const li = e.target.closest('li');
+    if (!li) return;
+    previewSpeaking.set(li.dataset.userid, !li.classList.contains('wrapper_speaking'));
+    update();
+  });
+}
+
+setInterval(() => {
+  if (!state.look?.lipSync) return;
+  mouthOpen = !mouthOpen;
+  update();
+}, 160);
+
 const events = new EventSource('/events');
-events.onmessage = (e) => render(JSON.parse(e.data));
-events.onerror = () => render([]); // 切れている間は古い参加者を残さない。再接続は自動
+events.onmessage = (e) => {
+  state = JSON.parse(e.data);
+  update();
+};
+events.onerror = () => {
+  state = { members: [], look: state.look }; // 切れている間は古い参加者を残さない。再接続は自動
+  update();
+};

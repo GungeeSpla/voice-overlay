@@ -3,19 +3,22 @@ import http from 'node:http';
 import { readAsset } from './assets.js';
 import { log } from './log.js';
 
+const MAX_BODY = 20 * 1024 * 1024; // 画像の大きさの上限
 const HTML = 'text/html; charset=utf-8';
 const PAGES = {
   '/': ['index.html', HTML],
   '/overlay.js': ['overlay.js', 'text/javascript; charset=utf-8'],
   '/settings': ['settings.html', HTML],
+  '/settings.js': ['settings.js', 'text/javascript; charset=utf-8'],
 };
 
 /**
  * streams: パス -> 送る内容を返す関数 (SSE)
  * actions: パス -> 受け取った JSON を処理する関数 (POST)。false を返すと 400
  * readFont: フォントの名前を受け取って中身を返す関数
+ * readImage, saveImage: 人ごとの画像の読み書き (images.js)
  */
-export function createServer({ streams, actions, readFont }) {
+export function createServer({ streams, actions, readFont, readImage, saveImage }) {
   // パス -> (開いている画面 -> 最後に送った内容)
   const clients = new Map(Object.keys(streams).map((url) => [url, new Map()]));
   const message = (url) => `data: ${JSON.stringify(streams[url]())}\n\n`;
@@ -28,11 +31,19 @@ export function createServer({ streams, actions, readFont }) {
     if (req.method === 'POST') {
       // 外部サイトのページから設定を変えられるのを防ぐ
       if (origin !== `http://${host}`) return res.writeHead(403).end();
-      if (!Object.hasOwn(actions, req.url)) return res.writeHead(404).end();
-      let body = '';
+      if (req.url !== '/api/image' && !Object.hasOwn(actions, req.url)) return res.writeHead(404).end();
+      const chunks = [];
+      let size = 0;
       for await (const chunk of req) {
-        body += chunk;
-        if (body.length > 1e6) return res.writeHead(413).end();
+        size += chunk.length;
+        if (size > MAX_BODY) return res.writeHead(413, { Connection: 'close' }).end();
+        chunks.push(chunk);
+      }
+      const body = Buffer.concat(chunks);
+      if (req.url === '/api/image') {
+        const name = saveImage(body);
+        if (!name) return res.writeHead(400).end();
+        return res.writeHead(200, { 'Content-Type': 'text/plain' }).end(name);
       }
       let input;
       try {
@@ -63,6 +74,14 @@ export function createServer({ streams, actions, readFont }) {
         'X-Frame-Options': 'SAMEORIGIN',
       });
       res.end(readAsset(file));
+    } else if (pathname.startsWith('/images/')) {
+      const image = readImage(pathname.slice('/images/'.length));
+      if (!image) return res.writeHead(404).end();
+      res.writeHead(200, {
+        'Content-Type': image.mime,
+        'Cache-Control': 'public, max-age=31536000, immutable', // 中身が変われば名前も変わる
+        'X-Content-Type-Options': 'nosniff',
+      }).end(image.data);
     } else if (font) {
       try {
         const data = await readFont(font);

@@ -40,6 +40,39 @@ body { background-color: initial; font-family: var(--font-primary), sans-serif; 
 .Voice_smallAvatar__tPOas { height: 40px; }
 .Voice_smallAvatarAvatar__gX9I5 { height: 40px; width: 40px; }
 .Voice_smallAvatarUser__pIEbt { padding-top: 12px; }
+
+/* ここから下は StreamKit にない機能。画像を登録したときか、設定画面の「見た目」を使うときにだけ効く。
+   カスタム CSS で上書きできるように、:where() で強さを StreamKit の CSS と同じにしてある */
+:where(.vo_has_image) .Voice_avatar__htiqH { object-fit: cover; object-position: top; } /* 縦長の画像でも顔が入るように */
+
+:where(.vo_look) .Voice_voiceStates__a121W { display: flex; flex-direction: column; align-items: flex-start; gap: var(--vo-gap); margin: 0; padding: 16px; }
+:where(.vo_look) .Voice_voiceState__OCoZh { display: flex; flex: none; align-items: center; gap: 8px; height: auto; margin: 0; }
+:where(.vo_look) .Voice_avatar__htiqH { border: 0; border-radius: 50%; float: none; height: var(--vo-size); margin: 0; object-fit: cover; width: var(--vo-size); }
+:where(.vo_look) .Voice_user__8fGwX { line-height: 1.4; padding: 0; transform: translate(var(--vo-name-x), var(--vo-name-y)); white-space: nowrap; }
+:where(.vo_look) .Voice_name__TALd9 { background: var(--vo-name-back); color: var(--vo-name-color); display: inline-block; font-size: var(--vo-name-size); padding: .2em .45em; }
+
+:where(.vo_direction_row) .Voice_voiceStates__a121W { flex-flow: row wrap; align-items: flex-end; }
+:where(.vo_direction_row) .Voice_voiceState__OCoZh { flex-direction: column; }
+
+:where(.vo_shape_rounded) .Voice_avatar__htiqH { border-radius: 18%; }
+:where(.vo_shape_square) .Voice_avatar__htiqH { border-radius: 0; }
+:where(.vo_shape_tall) .Voice_avatar__htiqH { border-radius: 0; height: calc(var(--vo-size) * 1.75); }
+/* 立ち絵を登録していない人は、Discord のアイコンを丸のまま、ぼやけない大きさで出す */
+:where(.vo_shape_standing) .Voice_avatar__htiqH { height: min(var(--vo-size), 120px); width: min(var(--vo-size), 120px); }
+:where(.vo_shape_standing .vo_has_image) .Voice_avatar__htiqH { border-radius: 0; height: var(--vo-size); object-fit: contain; width: auto; }
+
+/* 立ち絵の輪郭にも沿うように、枠線ではなく影で縁取る */
+:where(.vo_outline .wrapper_speaking) .Voice_avatar__htiqH { filter: drop-shadow(2px 0 0 var(--vo-outline)) drop-shadow(-2px 0 0 var(--vo-outline)) drop-shadow(0 2px 0 var(--vo-outline)) drop-shadow(0 -2px 0 var(--vo-outline)); }
+:where(.vo_silent_dim li:not(.wrapper_speaking)) .Voice_avatar__htiqH { filter: brightness(50%); }
+:where(.vo_motion_blink .wrapper_speaking) .Voice_avatar__htiqH { animation: vo-blink var(--vo-speed) ease-in-out infinite; }
+:where(.vo_motion_bounce .wrapper_speaking) .Voice_avatar__htiqH { animation: vo-bounce var(--vo-speed) ease-in-out infinite; }
+@keyframes vo-blink { 50% { opacity: .35; } }
+@keyframes vo-bounce { 50% { transform: translateY(min(-8px, calc(var(--vo-size) * -.06))); } }
+
+:where(.vo_name_capsule) .Voice_name__TALd9 { border-radius: 999px; padding: .2em .8em; }
+:where(.vo_name_outline) .Voice_name__TALd9 { background: none; text-shadow: 2px 0 var(--vo-name-back), -2px 0 var(--vo-name-back), 0 2px var(--vo-name-back), 0 -2px var(--vo-name-back), 1.4px 1.4px var(--vo-name-back), -1.4px 1.4px var(--vo-name-back), 1.4px -1.4px var(--vo-name-back), -1.4px -1.4px var(--vo-name-back); }
+:where(.vo_name_text) .Voice_name__TALd9 { background: none; }
+:where(.vo_name_none) .Voice_user__8fGwX { display: none; }
 </style>
 <script type="module" src="/overlay.js"></script>
 </head>

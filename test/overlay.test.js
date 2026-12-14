@@ -73,10 +73,10 @@ async function setup(t, { discords, settings, fetch = okFetch, builtinClientId =
     request,
     settings: watch('/settings/events'),
     overlay,
-    names: () => overlay.data?.map((m) => m.name).sort((a, b) => a.localeCompare(b, 'ja')).join(),
+    names: () => overlay.data?.members.map((m) => m.name).sort((a, b) => a.localeCompare(b, 'ja')).join(),
     post: (url, body = {}) => request('POST', url, {
       headers: { origin: `http://127.0.0.1:${port}` },
-      body: JSON.stringify(body),
+      body: typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body),
     }),
   };
 }
@@ -109,7 +109,7 @@ test('2つの Discord の通話に追従する', async (t) => {
   app.start();
   await until(() => names() === 'あり,いぬ'); // 起動時にすでに通話中
 
-  const speaking = () => overlay.data.find((m) => m.id === ID(1)).speaking;
+  const speaking = () => overlay.data.members.find((m) => m.id === ID(1)).speaking;
   stable.emit('SPEAKING_START', { user_id: ID(1) });
   await until(() => speaking());
   stable.emit('SPEAKING_STOP', { user_id: ID(1) });
@@ -158,11 +158,11 @@ test('許可していないサーバーと、映さない人は出さない', as
 
   assert.equal(await post('/api/settings', { allowedServers: [ID(71)] }), 204);
   await until(() => names() === 'あり,いぬ');
-  await post('/api/settings', { hiddenUsers: { [ID(2)]: 'あり' } });
+  await post('/api/person', { id: ID(2), label: 'あり', patch: { hidden: true } });
   await until(() => names() === 'いぬ');
   discord.select(null); // 通話を抜けても、映さない人は設定画面に残る
   await until(() => settings.data.connections[0].channel === null);
-  assert.deepEqual(settings.data.people, [{ id: ID(2), name: 'あり', hidden: true }]);
+  assert.deepEqual(settings.data.people.map((p) => [p.label, p.hidden, p.inCall]), [['あり', true, false]]);
 });
 
 test('Secret なし (PKCE) で認証し、期限が切れたら更新する', async (t) => {
@@ -250,10 +250,10 @@ test('StreamKit と同じ材料をページに渡す', async (t) => {
   discord.selected = 'a';
   await discord.listen();
   app.start();
-  await until(() => overlay.data?.length === 2);
-  assert.deepEqual(overlay.data, [
-    { id: ID(51), name: 'me', avatar: 'abc', discriminator: '7', owner: true, speaking: false, mute: false, deaf: false, self_mute: false, self_deaf: false },
-    { id: ID(1), name: 'いぬ', avatar: null, discriminator: '0', owner: false, speaking: false, mute: true, deaf: false, self_mute: false, self_deaf: true },
+  await until(() => overlay.data?.members.length === 2);
+  assert.deepEqual(overlay.data.members, [
+    { id: ID(51), name: 'me', images: null, order: null, avatar: 'abc', discriminator: '7', owner: true, speaking: false, mute: false, deaf: false, self_mute: false, self_deaf: false },
+    { id: ID(1), name: 'いぬ', images: null, order: null, avatar: null, discriminator: '0', owner: false, speaking: false, mute: true, deaf: false, self_mute: false, self_deaf: true },
   ]);
   assert.equal(await request('GET', '/?text_size=20&hide_names=true'), 200);
 });
@@ -281,4 +281,62 @@ test('フォントは StreamKit から一度だけ取得し、取れなくても
   assert.equal(await request('GET', '/fonts/600-normal.woff2'), 200);
   assert.deepEqual(requested, Object.keys(pages));
   assert.equal(await request('GET', '/fonts/..%2Ftokens.woff2'), 404);
+});
+
+test('人ごとの名前・画像・順番を変えられる', async (t) => {
+  const { app, fakes: [discord], overlay, settings, post, request, dataDir } = await setup(t, {
+    settings: { showAllServers: true, hiddenUsers: { [ID(9)]: '古い設定' } },
+    discords: [{
+      user: { id: ID(51), username: 'me' },
+      channels: { a: { name: 'a', guild_id: null, voice_states: [person(ID(1), 'いぬ'), person(ID(2), 'あり')] } },
+    }],
+  });
+  discord.selected = 'a';
+  await discord.listen();
+  app.start();
+  await until(() => overlay.data?.members.length === 2);
+  const member = (n) => overlay.data.members.find((m) => m.id === ID(n));
+  const label = (n) => ({ 1: 'いぬ', 2: 'あり' })[n];
+  const edit = (n, patch) => post('/api/person', { id: ID(n), label: label(n), patch });
+  const move = (n, position) => post('/api/order', { id: ID(n), label: label(n), position });
+  assert.deepEqual(settings.data.people.filter((p) => p.hidden).map((p) => p.label), ['古い設定']); // v0.2.0 からの引き継ぎ
+
+  await edit(1, { name: '配信用の名前' });
+  await until(() => member(1).name === '配信用の名前');
+
+  assert.equal(await post('/api/image', 'x'), 400); // 画像ではない
+  const png = Buffer.from('\x89PNG\r\n\x1a\n', 'latin1');
+  const name = `${crypto.createHash('sha256').update(png).digest('hex')}.png`;
+  assert.equal(await request('POST', '/api/image', { headers: { origin: 'https://evil.example' }, body: png }), 403);
+  assert.equal(await post('/api/image', png), 200);
+  assert.equal(await request('GET', `/images/${name}`), 200);
+  assert.equal(await request('GET', '/images/..%2Ftokens.json'), 404);
+  assert.equal(await edit(1, { idle: '../tokens.json' }), 400);
+  assert.equal(await edit(1, { idle: name }), 204);
+  await until(() => member(1).images);
+  assert.deepEqual(member(1).images, { idle: name, speaking: '', muted: '' });
+
+  await move(1, 0);
+  await move(2, 0);
+  await until(() => member(2).order === 0);
+  assert.equal(member(1).order, 1);
+  await move(2, null);
+  await until(() => member(2).order === null);
+
+  assert.equal(overlay.data.look, null); // 初期状態は StreamKit と同じ見た目
+  assert.equal(await post('/api/look', { size: 99999 }), 400);
+  assert.equal(await post('/api/look', { outlineColor: 'red;}' }), 400);
+  await post('/api/look', { enabled: true, shape: 'standing', size: 400 });
+  await until(() => overlay.data.look?.size === 400);
+  assert.equal(overlay.data.look.direction, 'column');
+
+  // 初期状態に戻した人は記録に残さない。使わなくなった画像は次の起動で消える
+  await move(1, null);
+  await edit(1, { name: '', idle: '' });
+  await until(() => !member(1).images);
+  const saved = JSON.parse(fs.readFileSync(path.join(dataDir, 'settings.json'), 'utf8'));
+  assert.deepEqual(Object.keys(saved.people), [ID(9)]);
+  assert.ok(!('hiddenUsers' in saved));
+  createApp({ dataDir, pipePaths: [] });
+  assert.deepEqual(fs.readdirSync(path.join(dataDir, 'images')), []);
 });

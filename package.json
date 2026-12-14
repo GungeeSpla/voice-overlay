@@ -1,6 +1,6 @@
 {
   "name": "voice-overlay",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "license": "MIT",
   "description": "今入っている Discord の通話の参加者を、固定の URL で OBS に表示する",

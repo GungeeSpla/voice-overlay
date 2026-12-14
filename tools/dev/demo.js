@@ -31,7 +31,10 @@ const app = createApp({
   pipePaths: [pipePath],
   builtinClientId: process.argv[2] === '--no-client-id' ? '' : '100000000000000000',
   autostart: { enabled: false, async set(value) { this.enabled = value; } },
-  fetch: async () => ({ ok: true, json: async () => ({ access_token: 'a', refresh_token: 'r', expires_in: 3600 }) }),
+  // 認証だけをまねる。フォントは本物を取得する
+  fetch: async (url, options) => (String(url).includes('/oauth2/')
+    ? Response.json({ access_token: 'a', refresh_token: 'r', expires_in: 3600 })
+    : fetch(url, options)),
   onQuit: () => process.exit(0),
 });
 const port = Number(process.env.PORT || 4790);

@@ -31,41 +31,12 @@
 
 **カスタム CSS は変えなくて大丈夫です。** HTML の作り・クラス名・初めの見た目を、StreamKit と同じにしてあります。StreamKit の画面で選んだ文字の大きさや色なども、`?` より後ろを付ければそのまま引き継がれます。
 
-違いは1つだけです。設定画面の「映さない人」で選んだ人は、隠れるのではなく、並びから外れます。`:nth-child(2)` のように**順番で**人を指定している CSS は、数え方がずれることがあります。
+違いは1つだけです。設定画面で「映さない」にした人は、隠れるのではなく、並びから外れます。`:nth-child(2)` のように**順番で**人を指定している CSS は、数え方がずれることがあります。
 
 ## 見た目を変える
 
-ブラウザソースの「カスタム CSS」の末尾に足します。
+アイコンの形や大きさ、横並び、立ち絵、名前などは、CSS を書かずに設定画面で変えられます。[見た目を変える](04_customize.md) を見てください。
 
-**名前を消して、アイコンだけにする**
-
-```css
-.voice_username { display: none; }
-```
-
-**横に並べる**
-
-```css
-.voice_states { display: flex; flex-wrap: wrap; gap: 12px; }
-.voice_state { display: flex; }
-.voice_username { white-space: nowrap; }
-```
-
-**話していない人を薄くする**
-
-```css
-.voice_state { opacity: 0.5; }
-.voice_state.wrapper_speaking { opacity: 1; }
-```
-
-**文字を大きくする**
-
-```css
-.voice_username span { font-size: 20px !important; }
-```
-
-文字の大きさ・色・背景を CSS で変えるときは、StreamKit と同じく `!important` が要ります。
-
-特定の人を隠すのに CSS は要りません。設定画面の「映さない人」で選べます。
+自分で CSS を書きたいときは、ブラウザソースの「カスタム CSS」の末尾に足します。StreamKit 用の CSS がそのまま使えます。文字の大きさ・色・背景を変えるときは、StreamKit と同じく `!important` が要ります。
 
 うまく映らないときは [困ったとき](03_troubleshooting.md) を見てください。

@@ -1,26 +1,42 @@
 // 通話の状態と設定から、画面に出す内容を組み立てる
 const DM = { id: 'dm', name: 'DM・グループ通話' };
 
-const nameOf = (state) => state.nick || state.user.username;
+// 設定画面で出す名前。配信に映す名前は StreamKit に合わせるので、別に決めている
+const nameOf = (state) => state.nick || state.user.global_name || state.user.username;
 const byName = (a, b) => a.name.localeCompare(b.name, 'ja');
 
 const isAllowed = (settings, channel) =>
   settings.showAllServers || settings.allowedServers.includes(channel.serverId);
 
+const orderOf = (settings, id) => (settings.order.includes(id) ? settings.order.indexOf(id) : null);
+
+// 登録がなければ null。一部だけの登録なら、そのまま渡して表示側で補う
+function imagesOf({ idle = '', speaking = '', muted = '' } = {}) {
+  return idle || speaking || muted ? { idle, speaking, muted } : null;
+}
+
+/** 配信に映すページに渡す内容 */
+export const overlayState = (sessions, settings) => ({
+  look: settings.look.enabled ? settings.look : null,
+  members: overlayMembers(sessions, settings),
+});
+
 /**
  * 配信に映す参加者。複数の Discord が別々の通話にいるなら、後から入ったほう。
  * 同じ通話にいるなら、StreamKit がつながるのと同じ、接続口の番号が小さいほうから見たもの
  */
-export function overlayMembers(sessions, settings) {
+function overlayMembers(sessions, settings) {
   const candidates = sessions.filter((session) => session.channel && isAllowed(settings, session.channel));
   if (!candidates.length) return [];
   const latest = candidates.reduce((a, b) => (b.joinedAt > a.joinedAt ? b : a));
   const active = candidates.find((session) => session.channel.id === latest.channel.id);
   return [...active.members.values()]
-    .filter((state) => !Object.hasOwn(settings.hiddenUsers, state.user.id))
+    .filter((state) => !settings.people[state.user.id]?.hidden)
     .map(({ nick, user, voice_state: voice }) => ({
       id: user.id,
-      name: nick || user.username,
+      name: settings.people[user.id]?.name || nick || user.username,
+      images: imagesOf(settings.people[user.id]),
+      order: orderOf(settings, user.id),
       avatar: user.avatar,
       discriminator: user.discriminator,
       owner: user.id === active.user.id,
@@ -35,14 +51,18 @@ export function overlayMembers(sessions, settings) {
 /** 設定画面に出す内容 */
 export function settingsState(sessions, settings) {
   const servers = new Map(sessions.flatMap((session) => [...session.servers]));
-  const people = new Map(Object.entries(settings.hiddenUsers));
+  const people = new Map(Object.entries(settings.people).map(([id, { label }]) => [id, { label, inCall: false }]));
   for (const session of sessions) {
-    for (const state of session.members.values()) people.set(state.user.id, nameOf(state));
+    for (const state of session.members.values()) {
+      const { id, avatar, discriminator } = state.user;
+      people.set(id, { label: nameOf(state), inCall: true, avatar, discriminator });
+    }
   }
   return {
     clientId: settings.clientId,
     showAllServers: settings.showAllServers,
     allowedServers: settings.allowedServers,
+    look: settings.look,
     connections: sessions
       .filter((session) => session.user || session.status === 'error')
       .map((session) => ({
@@ -59,7 +79,12 @@ export function settingsState(sessions, settings) {
     servers: [...[...servers].map(([id, name]) => ({ id, name })).sort(byName), DM]
       .map((server) => ({ ...server, allowed: settings.allowedServers.includes(server.id) })),
     people: [...people]
-      .map(([id, name]) => ({ id, name, hidden: Object.hasOwn(settings.hiddenUsers, id) }))
-      .sort(byName),
+      .map(([id, person]) => {
+        const { hidden = false, name = '', idle = '', speaking = '', muted = '' } = settings.people[id] ?? {};
+        return { id, ...person, hidden, name, idle, speaking, muted, order: orderOf(settings, id) };
+      })
+      // 順番を決めた人、通話にいる人、そのほかの順。どちらも決めていなければ差が NaN になり、次の条件へ進む
+      .sort((a, b) =>
+        (a.order ?? Infinity) - (b.order ?? Infinity) || b.inCall - a.inCall || a.label.localeCompare(b.label, 'ja')),
   };
 }

@@ -23,6 +23,8 @@ Node.js 24 以上が必要です。
 | `src/server.js` | ページの配信。この PC の外と、ほかのサイトからの操作は断る |
 | `src/fonts.js` | StreamKit と同じフォントを、使う人の PC で取得する |
 | `src/settings.js` | 設定の保存 |
+| `src/look.js` | 「見た目」の項目と、受け付ける値 |
+| `src/images.js` | 人ごとの画像の保存 |
 | `src/windows.js` | 自動起動、エラー表示 |
 | `public/` | 配信に映すページと設定画面 |
 
@@ -31,6 +33,8 @@ Node.js 24 以上が必要です。
 ## 変えるときの注意
 
 `public/index.html` と `public/overlay.js` は、要素・クラス名・`style`・初期の CSS・URL の指定を、StreamKit と同じにしています。StreamKit 用のカスタム CSS を使い回せるようにするためです。変えたら `tools/dev/compare.js` で比べてください。
+
+StreamKit にない機能は、使わないときに要素・クラス・`style` を何も足さないようにし、CSS は `:where()` でカスタム CSS より弱くします。「見た目」を「StreamKit と同じ」にし、参加者の設定も「映さない」以外は外してから比べてください。
 
 StreamKit が更新されてクラス名が変わることもあります。そのときも、このツールで気づけます。
 

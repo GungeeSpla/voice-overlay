@@ -1,40 +1,89 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { DEFAULT_PORT } from './config.js';
+import { isImageName } from './images.js';
+import { DEFAULT_LOOK, LOOK_VALIDATORS } from './look.js';
 
 const DEFAULTS = {
   port: DEFAULT_PORT,
   clientId: '', // 空なら配布元のアプリを使う
   showAllServers: false, // 初期状態では、許可したサーバーだけを映す
   allowedServers: [], // サーバー ID
-  hiddenUsers: {}, // ユーザー ID -> 名前 (通話にいないときも設定画面に出すため)
+  people: {}, // ユーザー ID -> { label, hidden, name, idle, speaking, muted }。初期状態のままの人は持たない
+  order: [], // 順番を決めた人のユーザー ID。この順で先頭に並ぶ
+  look: DEFAULT_LOOK,
 };
 
 const isId = (value) => typeof value === 'string' && /^\d{15,22}$/.test(value);
+const isImage = (value) => value === '' || isImageName(value);
 
 // 設定画面から変えられる項目と、受け付ける値
 const VALIDATORS = {
   clientId: (v) => v === '' || isId(v),
   showAllServers: (v) => typeof v === 'boolean',
   allowedServers: (v) => Array.isArray(v) && v.every((id) => id === 'dm' || isId(id)),
-  hiddenUsers: (v) =>
-    v !== null && typeof v === 'object' && !Array.isArray(v)
-    && Object.entries(v).every(([id, name]) => isId(id) && typeof name === 'string'),
 };
+
+const PERSON_VALIDATORS = {
+  hidden: (v) => typeof v === 'boolean',
+  name: (v) => typeof v === 'string' && v.length <= 100, // 空なら Discord の名前
+  idle: isImage, // 空なら Discord のアイコン
+  speaking: isImage, // 空なら idle と同じ
+  muted: isImage,
+};
+
+const accepts = (validators, patch) =>
+  patch !== null && typeof patch === 'object'
+  && Object.entries(patch).every(([key, value]) => Object.hasOwn(validators, key) && validators[key](value));
 
 export class Settings {
   constructor(dataDir) {
     this.file = path.join(dataDir, 'settings.json');
-    const saved = fs.existsSync(this.file) ? JSON.parse(fs.readFileSync(this.file, 'utf8')) : {};
+    const { hiddenUsers, ...saved } = fs.existsSync(this.file) ? JSON.parse(fs.readFileSync(this.file, 'utf8')) : {};
     this.values = { ...DEFAULTS, ...saved };
+    this.values.look = { ...DEFAULT_LOOK, ...saved.look };
+    // v0.2.0 までの「映さない人」を引き継ぐ
+    for (const [id, label] of Object.entries(hiddenUsers ?? {})) {
+      this.values.people = { [id]: { label, hidden: true }, ...this.values.people };
+    }
   }
 
   /** 受け付けられない項目があれば、何も変えずに false を返す */
   update(patch) {
-    if (patch === null || typeof patch !== 'object') return false;
-    if (!Object.entries(patch).every(([key, value]) => Object.hasOwn(VALIDATORS, key) && VALIDATORS[key](value))) return false;
+    if (!accepts(VALIDATORS, patch)) return false;
+    this.#save(patch);
+    return true;
+  }
+
+  updateLook(patch) {
+    if (!accepts(LOOK_VALIDATORS, patch)) return false;
+    this.#save({ look: { ...this.values.look, ...patch } });
+    return true;
+  }
+
+  /** label は、通話にいないときも設定画面に出すための Discord での名前 */
+  updatePerson(id, label, patch) {
+    if (!isId(id) || typeof label !== 'string' || !accepts(PERSON_VALIDATORS, patch)) return false;
+    this.#savePeople({ ...this.values.people, [id]: { ...this.values.people[id], label, ...patch } }, this.values.order);
+    return true;
+  }
+
+  /** position は順番を決めた人の中での位置。null なら順番を決めない */
+  movePerson(id, label, position) {
+    if (!isId(id) || typeof label !== 'string' || !(position === null || Number.isInteger(position))) return false;
+    const order = this.values.order.filter((other) => other !== id);
+    if (position !== null) order.splice(Math.max(0, position), 0, id);
+    this.#savePeople({ ...this.values.people, [id]: { ...this.values.people[id], label } }, order);
+    return true;
+  }
+
+  #savePeople(people, order) {
+    const configured = ([id, { label, ...rest }]) => order.includes(id) || Object.values(rest).some(Boolean);
+    this.#save({ people: Object.fromEntries(Object.entries(people).filter(configured)), order });
+  }
+
+  #save(patch) {
     this.values = { ...this.values, ...patch };
     fs.writeFileSync(this.file, JSON.stringify(this.values, null, 2));
-    return true;
   }
 }
