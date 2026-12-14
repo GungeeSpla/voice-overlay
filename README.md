@@ -1,35 +1,58 @@
 # voice-overlay
 
-Discord で今入っている通話の参加者を、OBS の配信画面に映す Windows 用のアプリです。
+Discordのボイスチャットの参加者を、OBSの配信画面に表示するツールです。
 
-![話している人のアイコンに緑の枠が付く](docs/user_guide/images/overlay.png)
-![立ち絵を並べた例](docs/user_guide/images/standing.png)
+![通常の表示](docs/user_guide/images/overlay.png)
+![立ち絵での表示](docs/user_guide/images/standing.png)
 
-- OBS に入れる URL は1つだけ。サーバーやチャンネルを移っても、自動で切り替わります
-- 通常版の Discord と PTB 版を同時に使っていても動きます。両方で通話中なら、後から入ったほうを映します
-- Discord 公式の StreamKit オーバーレイと同じ見た目・同じ HTML です。StreamKit 用のカスタム CSS がそのまま使えます
-- 映すサーバーと、映さない人 (サブ PC など) を選べます
-- 立ち絵、口パク、名前の差し替え、並び順、横並びなどを、CSS を書かずに設定画面で決められます
-- 音声は扱いません。通話の情報は、この PC の中だけで使います
+## 概要
 
-## 使いたい人へ
+Discord公式の[StreamKit Overlay](https://streamkit.discord.com/overlay)は、ボイスチャンネルごとにURLが異なります。そのため、別のサーバーやチャンネルに移動するたびに、OBSのURLを設定し直さなければなりません。
 
-**[ダウンロード](https://github.com/GungeeSpla/voice-overlay/releases/latest/download/voice-overlay.exe)** (Windows 10 / 11、約 90 MB)
+voice-overlayは、自分が参加しているボイスチャンネルを自動で判別して表示します。OBSにURLを一度設定してしまえば、その後はどのサーバーに移動しても変更する必要はありません。
 
-Discord の決まりで、使う前に[登録の作業](docs/user_guide/01_setup.md#1-どちらの方法で使うかを確かめる)が必要です。
+また、アイコンを立ち絵に差し替える、横並びにするといったカスタマイズも、CSSを書かずに設定画面から行うことができます。
 
-1. [導入](docs/user_guide/01_setup.md)
-2. [OBS に映す](docs/user_guide/02_obs.md)
-3. [見た目を変える](docs/user_guide/04_customize.md)
-4. [困ったとき](docs/user_guide/03_troubleshooting.md)
+## 主な機能
 
-## 配る人・開発する人へ
+- 参加中のボイスチャンネルの自動判別（通常版とPTB版の同時起動にも対応）
+- 表示するサーバーの選択、特定のユーザーの非表示
+- ユーザーごとの画像・名前・並び順の変更（立ち絵、口パクにも対応）
+- アイコンの並び・形・大きさ、発話時のエフェクト、名前のデザインの変更
+- StreamKit Overlay用のカスタムCSSにそのまま対応
 
-- [配布の手引き](docs/maintainer_guide/distribution.md)
-- [開発の手引き](docs/maintainer_guide/development.md)
+## ダウンロード
+
+[voice-overlay.exe](https://github.com/GungeeSpla/voice-overlay/releases/latest/download/voice-overlay.exe)（Windows 10 / 11、約90MB）
+
+Discordの仕様上、ダウンロードしただけでは使用できません。作者からテスターとして招待を受けるか、ご自身でDiscordのアプリケーションを作成する必要があります（どちらも無料です）。詳しくは[導入方法](docs/user_guide/01_setup.md)をご覧ください。
+
+## 使い方
+
+1. [導入方法](docs/user_guide/01_setup.md)
+2. [OBSへの追加](docs/user_guide/02_obs.md)
+3. [カスタマイズ](docs/user_guide/04_customize.md)
+4. [トラブルシューティング](docs/user_guide/03_troubleshooting.md)
+
+## 開発者向け
+
+- [開発](docs/maintainer_guide/development.md)
+- [ビルドと配布](docs/maintainer_guide/distribution.md)
 
 ## ライセンス
 
-[MIT](LICENSE)。exe には Node.js が含まれます。そのライセンスは、[配布ページ](https://github.com/GungeeSpla/voice-overlay/releases/latest)の `NODE_LICENSE.txt` にあります。
+[MIT](LICENSE)
 
-Discord 社とは関係のない、個人が作ったアプリです。
+exeファイルにはNode.jsが同梱されています。Node.jsのライセンスについては、[リリースページ](https://github.com/GungeeSpla/voice-overlay/releases/latest)のNODE_LICENSE.txtをご覧ください。
+
+## 備考
+
+カスタマイズ機能は、alfe_belowさんの[OBSのDiscordアイコン外観変更ジェネレーター](https://obs-discord-icon.alfebelow.com/)および[OBSのDiscord通話相手立ち絵表示ジェネレーター](https://obs-discord-picture.alfebelow.com/)を参考に作られました。
+
+このツールがボイスチャットの音声を取得したり、参加者の情報を外部に送信したりすることはありません。
+
+個人が趣味で制作したものであり、Discord社とは一切関係ありません。
+
+## 作者
+
+[GungeeSpla](https://github.com/GungeeSpla) ([Twitter](https://twitter.com/GungeeX))
