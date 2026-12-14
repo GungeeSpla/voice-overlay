@@ -107,6 +107,21 @@ function renderConnections() {
 
 /** ユーザーの操作が必要なときだけ出す案内。[文, ボタンの文字, ボタンの動作] */
 function notices() {
+  return [...updateNotices(), ...connectionNotices()];
+}
+
+function updateNotices() {
+  const { status, version, progress, error } = state.update ?? {};
+  if (status === 'available') return [[`新しいバージョン（v${version}）があります。更新中は配信画面の表示が数秒間消えます。`, '更新', () => post('/api/update')]];
+  if (status === 'downloading') return [[`v${version}をダウンロードしています。（${progress}%）`]];
+  if (status === 'error') {
+    return [[`更新できませんでした。手動でダウンロードしてください。（${error}）`, 'ダウンロードページを開く',
+      () => window.open('https://github.com/GungeeSpla/voice-overlay/releases/latest', '_blank', 'noopener')]];
+  }
+  return [];
+}
+
+function connectionNotices() {
   if (needsClientId()) {
     return [['DiscordアプリケーションのClient IDを設定してください。', '設定する', () => {
       selectTab('other');
@@ -305,6 +320,8 @@ const FIGURES = {
     column: [8, 20, 32].map((y) => person(10, y, 5) + bar(18, y - 2.5, 16)).join(''),
     row: [7, 20, 33].map((x) => person(x, 15, 5) + bar(x - 5, 24, 10)).join(''),
   },
+  align: Object.fromEntries(Object.entries({ top: 9, center: 15, bottom: 21 }).map(([value, y]) => [value,
+    `<rect x="8" y="2" width="24" height="36" rx="3" fill="none" stroke="currentColor" stroke-width="2" opacity=".5"/>${[0, 5, 10].map((dy) => person(20, y + dy, 2)).join('')}`])),
   shape: {
     circle: person(20, 20, 14),
     rounded: '<rect x="6" y="6" width="28" height="28" rx="7"/>',
@@ -331,6 +348,7 @@ function figure(key, value) {
 const LOOK_GROUPS = {
   レイアウト: [
     ['並び', [{ key: 'direction', choices: { column: '縦並び', row: '横並び' } }]],
+    ['縦の位置', [{ key: 'align', choices: { top: '上', center: '中央', bottom: '下' } }]],
     ['画像の形', [{ key: 'shape', choices: { circle: '丸', rounded: '角丸四角', square: '四角', tall: '縦長', standing: '立ち絵' } }]],
     ['大きさ', [{ key: 'size', min: 20, max: 800, unit: 'px' }]],
     ['間隔', [{ key: 'gap', min: 0, max: 100, unit: 'px' }]],
@@ -434,7 +452,28 @@ const updateLookMode = radioGroup($('lookMode'), {
   onSelect: (value) => editLook({ enabled: value === 'on' }),
 });
 
+// 押し間違えても戻せるように、しばらくは「取り消す」にする
+let lookBeforeReset = null;
+let resetTimer = null;
+$('resetLook').onclick = () => {
+  const look = lookBeforeReset ?? { ...state.defaultLook, enabled: true };
+  lookBeforeReset = lookBeforeReset ? null : state.look;
+  clearTimeout(resetTimer);
+  if (lookBeforeReset) {
+    resetTimer = setTimeout(() => {
+      lookBeforeReset = null;
+      renderLook();
+    }, 10000);
+  }
+  editLook(look);
+  renderLook();
+};
+
 function renderLook() {
+  const isDefault = Object.entries(state.defaultLook).every(([key, value]) => key === 'enabled' || state.look[key] === value);
+  $('resetLook').hidden = !state.look.enabled;
+  $('resetLook').disabled = isDefault && !lookBeforeReset;
+  $('resetLook').replaceChildren(icon('undo-2'), lookBeforeReset ? '取り消す' : 'デフォルトに戻す');
   updateLookMode(state.look.enabled ? 'on' : 'off');
   $('lookFields').hidden = !state.look.enabled;
   for (const update of lookUpdates) update(state.look);
@@ -497,7 +536,10 @@ $('clientForm').onsubmit = async (e) => {
 
 const events = new EventSource('/settings/events');
 events.onmessage = (e) => {
-  state = JSON.parse(e.data);
+  const next = JSON.parse(e.data);
+  if (state && state.version !== next.version) return location.reload(); // 更新で画面も変わる
+  state = next;
+  $('version').textContent = `v${state.version}`;
   document.querySelector('main').hidden = false;
   $('chips').hidden = false;
   $('offline').hidden = true;

@@ -26,6 +26,7 @@ Node.js 24以上が必要です。
 | `src/look.js` | デザインの設定項目と値の検証 |
 | `src/images.js` | ユーザーごとの画像の保存 |
 | `src/tray.js` | タスクトレイのアイコン |
+| `src/updater.js` | 新しいバージョンの確認、exeファイルの入れ替え |
 | `src/windows.js` | 自動起動、エラー表示 |
 | `public/` | 配信ページと設定画面 |
 

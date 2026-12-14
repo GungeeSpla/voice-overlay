@@ -6,7 +6,9 @@ import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
+import { EventEmitter } from 'node:events';
 import { createApp } from '../src/app.js';
+import { Updater } from '../src/updater.js';
 import { FakeDiscord, person } from './fake-discord.js';
 
 const ID = (n) => String(100000000000000000n + BigInt(n));
@@ -327,6 +329,7 @@ test('人ごとの名前・画像・順番を変えられる', async (t) => {
 
   assert.equal(overlay.data.look, null); // 初期状態は StreamKit と同じ見た目
   assert.equal(await post('/api/look', { size: 99999 }), 400);
+  assert.equal(await post('/api/look', { align: 'middle' }), 400);
   assert.equal(await post('/api/look', { outlineColor: 'red;}' }), 400);
   await post('/api/look', { enabled: true, shape: 'standing', size: 400 });
   await until(() => overlay.data.look?.size === 400);
@@ -360,4 +363,53 @@ test('2つの Discord が同じ通話にいるときは、番号が小さい接�
   await until(() => settings.data?.connections.filter((c) => c.channel).length === 2);
   assert.equal(names(), 'いぬ');
   assert.deepEqual(settings.data.people.map((p) => p.label), ['いぬ']);
+});
+
+test('新しい版に入れ替え、失敗したら今の版に戻す', async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'voice-overlay-'));
+  t.after(() => fs.rmSync(dir, { recursive: true }));
+  const exePath = path.join(dir, 'voice-overlay.exe');
+  const content = Buffer.from('新しい版');
+  const sha256 = crypto.createHash('sha256').update(content).digest('hex');
+
+  async function update({ tag = 'v1.10.0', digest = `sha256:${sha256}`, event = 'spawn' } = {}) {
+    fs.writeFileSync(exePath, '今の版');
+    const calls = [];
+    const updater = new Updater({
+      version: '1.9.0',
+      exePath,
+      fetch: async (url) => (url.startsWith('https://api.github.com/')
+        ? Response.json({ tag_name: tag, assets: [{
+          name: 'voice-overlay.exe',
+          browser_download_url: 'https://github.com/GungeeSpla/voice-overlay/releases/download/x/voice-overlay.exe',
+          digest,
+          size: content.length,
+        }] })
+        : new Response(content)),
+      launch: (...args) => {
+        calls.push(`起動 ${args[1].join(' ')}`);
+        const child = Object.assign(new EventEmitter(), { unref() {} });
+        setImmediate(() => child.emit(event, new Error('起動を止められた')));
+        return child;
+      },
+      onNotify: (version) => calls.push(`通知 ${version}`),
+      onInstalled: () => calls.push('終了'),
+    });
+    await updater.check();
+    await updater.check(); // 同じ版は2度知らせない
+    await updater.install();
+    return { calls, exe: fs.readFileSync(exePath, 'utf8'), status: updater.state.status, left: fs.readdirSync(dir).filter((f) => f.endsWith('.new')) };
+  }
+
+  assert.deepEqual(await update(), {
+    calls: ['通知 1.10.0', '起動 --background --updated', '終了'], exe: '新しい版', status: 'downloading', left: [],
+  });
+  for (const tag of ['v1.9.0', 'v1.8.9', 'v0.10.0', 'beta']) {
+    assert.deepEqual(await update({ tag }), { calls: [], exe: '今の版', status: 'latest', left: [] });
+  }
+  assert.deepEqual(await update({ digest: 'sha256:00' }), { calls: ['通知 1.10.0'], exe: '今の版', status: 'error', left: [] });
+  assert.deepEqual(await update({ digest: null }), { calls: ['通知 1.10.0'], exe: '今の版', status: 'error', left: [] });
+  assert.deepEqual(await update({ event: 'error' }), {
+    calls: ['通知 1.10.0', '起動 --background --updated'], exe: '今の版', status: 'error', left: [],
+  });
 });

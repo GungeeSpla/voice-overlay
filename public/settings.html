@@ -109,6 +109,7 @@
   .tile svg { width: 40px; height: 40px; fill: currentColor; stroke: none; }
   .tile:has(:checked) svg { color: var(--accent); }
   #lookFields > .group-title { margin: 24px 0 16px; padding-top: 16px; border-top: 1px solid var(--line); font-size: 14px; color: var(--text); }
+  #resetLook { margin-left: auto; }
   .slider { display: flex; gap: 12px; align-items: center; flex: 1 1 180px; max-width: 360px; }
   .slider output { min-width: 56px; color: var(--sub); text-align: right; font-variant-numeric: tabular-nums; }
 
@@ -175,7 +176,10 @@
       </div>
 
       <div role="tabpanel" id="design" hidden>
-        <div class="segment" id="lookMode" role="radiogroup" aria-label="デザイン"></div>
+        <div class="row">
+          <div class="segment" id="lookMode" role="radiogroup" aria-label="デザイン"></div>
+          <button id="resetLook" class="button"></button>
+        </div>
         <div id="lookFields"></div>
       </div>
 
@@ -207,7 +211,7 @@
           </details>
         </section>
         <section>
-          <button id="quit" class="button"></button>
+          <div class="row"><button id="quit" class="button"></button><span id="version" class="sub"></span></div>
         </section>
       </div>
     </div>

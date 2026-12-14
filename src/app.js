@@ -1,13 +1,17 @@
 // 部品をつないで1つのアプリにする。Windows 固有の処理は main.js から渡す
 import path from 'node:path';
+import packageJson from '../package.json' with { type: 'json' };
 import { Auth } from './auth.js';
 import { BUILTIN_CLIENT_ID } from './config.js';
 import { Fonts } from './fonts.js';
 import { Images } from './images.js';
+import { DEFAULT_LOOK } from './look.js';
 import { createServer } from './server.js';
 import { Settings } from './settings.js';
 import { overlayState, settingsState } from './view.js';
 import { VoiceWatcher } from './voice.js';
+
+const { version } = packageJson;
 
 export function createApp({
   dataDir,
@@ -16,6 +20,7 @@ export function createApp({
   fetch,
   builtinClientId = BUILTIN_CLIENT_ID,
   autostart = null, // { enabled, set(enabled) }。使えない環境では null
+  updater = null, // Updater。exe として動いていないときは null
   onQuit = () => {},
 }) {
   const settings = new Settings(dataDir);
@@ -43,6 +48,9 @@ export function createApp({
         ...settingsState(watcher.sessions, settings.values),
         hasBuiltinClientId: builtinClientId !== '',
         autostart: autostart && autostart.enabled,
+        version,
+        defaultLook: DEFAULT_LOOK,
+        update: updater && updater.state,
       }),
     },
     actions: {
@@ -70,11 +78,17 @@ export function createApp({
         await autostart.set(enabled);
         web.broadcast();
       },
+      '/api/update': () => {
+        if (!updater) return false;
+        updater.install(); // 進み具合は updater.state で伝える
+      },
       '/api/quit': () => {
         setTimeout(onQuit, 100); // 応答を返してから終わる
       },
     },
   });
+
+  if (updater) updater.onChange = () => web.broadcast();
 
   return {
     settings,

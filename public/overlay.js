@@ -143,6 +143,7 @@ function applyLook(look) {
   setAttribute(document.body, 'class', classes(
     'vo_look',
     `vo_direction_${look.direction}`,
+    `vo_align_${look.align}`,
     `vo_shape_${look.shape}`,
     `vo_motion_${look.motion}`,
     `vo_silent_${look.silent}`,

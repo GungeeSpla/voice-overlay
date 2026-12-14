@@ -19,7 +19,7 @@ export async function showError(message) {
   });
 }
 
-/** サインイン時の自動起動。exe の場所を変えて起動したときは、登録も新しい場所に直す */
+/** サインイン時の自動起動 */
 export async function createAutostart(exePath) {
   const command = `"${exePath}" --background`;
   const register = () =>
@@ -30,10 +30,12 @@ export async function createAutostart(exePath) {
       if (error.code === 1) return false; // 登録なし
       throw error;
     });
-  if (enabled) await register();
-
   return {
     enabled,
+    /** exe の場所を変えて起動したときに、登録も新しい場所に直す */
+    async refresh() {
+      if (this.enabled) await register();
+    },
     async set(value) {
       if (value === this.enabled) return;
       if (value) await register();
