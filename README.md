@@ -16,7 +16,7 @@ voice-overlayは、自分が参加しているボイスチャンネルを自動�
 ## 主な機能
 
 - 参加中のボイスチャンネルの自動判別（通常版とPTB版の同時起動にも対応）
-- 表示するサーバーの選択、特定のユーザーの非表示
+- 特定のユーザーの非表示、表示するサーバーの絞り込み
 - ユーザーごとの画像・名前・並び順の変更（立ち絵、口パクにも対応）
 - アイコンの並び・形・大きさ、発話時のエフェクト、名前のデザインの変更
 - StreamKit Overlay用のカスタムCSSにそのまま対応
@@ -55,4 +55,5 @@ exeファイルにはNode.jsが同梱されています。Node.jsのライセン
 
 ## 作者
 
-[GungeeSpla](https://github.com/GungeeSpla) ([Twitter](https://twitter.com/GungeeX))
+- GitHub: [GungeeSpla](https://github.com/GungeeSpla)
+- X: [@GungeeX](https://x.com/GungeeX)

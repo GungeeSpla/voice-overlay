@@ -7,7 +7,7 @@ import { DEFAULT_LOOK, LOOK_VALIDATORS } from './look.js';
 const DEFAULTS = {
   port: DEFAULT_PORT,
   clientId: '', // 空なら配布元のアプリを使う
-  showAllServers: false, // 初期状態では、許可したサーバーだけを映す
+  showAllServers: true, // false なら allowedServers だけを表示する
   allowedServers: [], // サーバー ID
   people: {}, // ユーザー ID -> { label, hidden, name, idle, speaking, muted }。初期状態のままの人は持たない
   order: [], // 順番を決めた人のユーザー ID。この順で先頭に並ぶ

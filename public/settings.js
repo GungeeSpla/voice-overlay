@@ -47,7 +47,6 @@ function radioGroup(root, { name, choices, className = '', content = (value, tex
 const TABS = {
   people: ['users', '参加者'],
   design: ['palette', 'デザイン'],
-  server: ['server', 'サーバー'],
   other: ['settings', 'その他'],
 };
 
@@ -128,7 +127,7 @@ function notices() {
     .filter(({ channel }) => channel && !channel.allowed)
     .map(({ channel }) => [channel.serverId, channel.serverName]));
   for (const [id, name] of blocked) {
-    list.push([`「${name}」は配信画面に表示されません。`, '表示する', () => allowServer(id, true)]);
+    list.push([`「${name}」は「表示するサーバー」で選択されていません。`, '表示する', () => allowServer(id, true)]);
   }
   return list;
 }
@@ -445,7 +444,7 @@ function renderLook() {
 
 const updateServerMode = radioGroup($('serverMode'), {
   name: 'serverMode',
-  choices: { some: '選択したサーバーのみ表示', all: 'すべて表示' },
+  choices: { all: 'すべて', some: '選択したサーバーのみ' },
   onSelect: (value) => post('/api/settings', { showAllServers: value === 'all' }),
 });
 
@@ -482,6 +481,7 @@ $('filter').oninput = renderServers;
 
 $('url').value = `${location.origin}/`;
 $('url').onfocus = () => $('url').select();
+$('github').append(icon('external-link'));
 $('copy').append(icon('copy'), 'コピー');
 $('copy').onclick = () => copyText($('copy'), $('url').value);
 $('reconnect').append(icon('refresh-cw'), '再接続');

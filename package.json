@@ -1,6 +1,6 @@
 {
   "name": "voice-overlay",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "private": true,
   "license": "MIT",
   "description": "Discordのボイスチャットの参加者をOBSの配信画面に表示するツール",

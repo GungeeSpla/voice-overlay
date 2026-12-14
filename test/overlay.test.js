@@ -138,7 +138,7 @@ test('2つの Discord の通話に追従する', async (t) => {
   assert.equal(Object.keys(JSON.parse(fs.readFileSync(path.join(dataDir, 'tokens.json'), 'utf8'))).length, 2);
 });
 
-test('許可していないサーバーと、映さない人は出さない', async (t) => {
+test('初期設定ではすべてのサーバーを出し、選んでいないサーバーと非表示の人は出さない', async (t) => {
   const { app, fakes: [discord], settings, names, post } = await setup(t, {
     discords: [{
       user: { id: ID(51), username: 'me' },
@@ -150,11 +150,13 @@ test('許可していないサーバーと、映さない人は出さない', as
   await discord.listen();
   app.start();
 
-  await until(() => settings.data?.connections[0]?.channel);
+  await until(() => names() === 'あり,いぬ');
+  assert.equal(await post('/api/settings', { showAllServers: false }), 204);
+  await until(() => names() === '');
+  await until(() => settings.data.connections[0].channel.allowed === false);
   assert.deepEqual(settings.data.connections[0].channel, {
     name: '雑談', serverId: ID(71), serverName: 'A鯖', allowed: false,
   });
-  assert.equal(names(), '');
 
   assert.equal(await post('/api/settings', { allowedServers: [ID(71)] }), 204);
   await until(() => names() === 'あり,いぬ');
