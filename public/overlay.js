@@ -64,6 +64,10 @@ function createRow() {
   const li = document.createElement('li');
   const img = document.createElement('img');
   li.append(img);
+  // 話し終わったら、今の1往復が終わって元の位置に戻ったところで止める。途中で止めると位置が飛ぶ
+  img.addEventListener('animationiteration', () => {
+    if (!li.classList.contains('wrapper_speaking')) li.classList.remove('vo_moving');
+  });
   if (options.hide_names) return { li, img };
   const user = document.createElement('div');
   user.className = classes(
@@ -100,6 +104,7 @@ function setAttribute(element, name, value) {
 }
 
 function updateRow({ li, img, name }, member, look) {
+  const hasMotion = look && look.motion !== 'none';
   setAttribute(li, 'class', classes(
     'Voice_voiceState__OCoZh',
     options.small_avatars && 'Voice_smallAvatar__tPOas',
@@ -110,9 +115,10 @@ function updateRow({ li, img, name }, member, look) {
     member.speaking && 'wrapper_speaking',
     member.owner && 'is_widget_owner',
     'voice_state',
-    // ここから下は StreamKit にないクラス。画像を登録した人にだけ付ける
+    // ここから下は StreamKit にないクラス。画像を登録した人と、「見た目」の動きを使うときにだけ付ける
     member.images && 'vo_has_image',
     member.images?.speaking && 'vo_has_speaking_image',
+    hasMotion && (member.speaking || li.classList.contains('vo_moving')) && 'vo_moving',
   ));
   setAttribute(li, 'data-userid', member.id);
   setAttribute(img, 'class', classes(
