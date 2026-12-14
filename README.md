@@ -1,17 +1,9 @@
 # Discordオーバーレイを同じURLで済ませるやつ
 
-Discordのボイスチャットの参加者を、OBSの配信画面に表示するツール「voice-overlay」です。
-
-![通常の表示](docs/user_guide/images/overlay.png)
-![立ち絵での表示](docs/user_guide/images/standing.png)
-
-## 概要
-
-Discord公式の[StreamKit Overlay](https://streamkit.discord.com/overlay)は、ボイスチャンネルごとにURLが異なります。そのため、別のサーバーやチャンネルに移動するたびに、OBSのURLを設定し直さなければなりません。
-
-voice-overlayは、自分が参加しているボイスチャンネルを自動で判別して表示します。OBSにURLを一度設定してしまえば、その後はどのサーバーに移動しても変更する必要はありません。
-
-また、アイコンを立ち絵に差し替える、横並びにするといったカスタマイズも、CSSを書かずに設定画面から行うことができます。
+OBS StudioでDiscordの通話アイコンを表示する際に便利なアプリです。<br>
+公式の[StreamKit](https://streamkit.discord.com/overlay)はサーバーごとにURLを変える必要がありますが、このアプリを使えば同じURLを使い回せます。<br>
+ただし配信中はこのアプリを起動しておく必要があるので、よく配信される方はスタートアップへの登録を推奨します。<br>
+アイコンを立ち絵に差し替える、横並びにするといったカスタマイズも、このアプリの設定画面から行うことができます。
 
 ## 主な機能
 
