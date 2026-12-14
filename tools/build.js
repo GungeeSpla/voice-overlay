@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { build } from 'esbuild';
 import { inject } from 'postject';
+import { Data, NtExecutable, NtExecutableResource, Resource } from 'resedit';
 
 const root = path.join(import.meta.dirname, '..');
 const work = path.join(root, 'build');
@@ -42,6 +43,16 @@ fs.writeFileSync(exe, binary);
 await inject(exe, 'NODE_SEA_BLOB', fs.readFileSync(blob), {
   sentinelFuse: 'NODE_SEA_FUSE_fce680ab2cc467b6e072b8b5df1996b2',
 });
+
+// アイコンを差し替える。埋め込みより先に行うと、resedit が .rsrc の後ろの .reloc を壊す
+const app = NtExecutable.from(fs.readFileSync(exe), { ignoreCert: true });
+const resources = NtExecutableResource.from(app);
+const { icons } = Data.IconFile.from(fs.readFileSync(path.join(root, 'tools/icon.ico')));
+for (const { id, lang } of Resource.IconGroupEntry.fromEntries(resources.entries)) {
+  Resource.IconGroupEntry.replaceIconsForResource(resources.entries, id, lang, icons.map((icon) => icon.data));
+}
+resources.outputResource(app);
+fs.writeFileSync(exe, Buffer.from(app.generate()));
 
 // exe に Node.js を含めて配るので、そのライセンスも一緒に配る
 const license = await fetch(`https://raw.githubusercontent.com/nodejs/node/${process.version}/LICENSE`);

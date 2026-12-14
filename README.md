@@ -1,4 +1,4 @@
-# Discordオーバーレイを1つのURLで済ませるやつ
+# Discordオーバーレイを同じURLで済ませるやつ
 
 Discordのボイスチャットの参加者を、OBSの配信画面に表示するツール「voice-overlay」です。
 
