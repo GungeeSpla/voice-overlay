@@ -31,8 +31,8 @@ OBS を voice-overlay より先に起動すると、映らないことがあり�
 |---|---|
 | `Invalid Client ID` | Client ID が違います。開発者ページの OAuth2 からコピーし直してください |
 | `invalid_scope` | 登録された人になっていません。方法 A の人は、招待を承認したか確かめてください。方法 B の人は、登録を作ったアカウントと Discord のアカウントが同じか確かめてください |
-| `redirect_uri` | Redirects が `http://localhost` になっていません。最後に `/` が付いていないか、保存したかも確かめてください |
-| `invalid_client` | 開発者ページの OAuth2 で、**Public Client** がオンになっていません |
+| `redirect_uri` | リダイレクト (Redirects) が `http://localhost` になっていません。最後に `/` が付いていないか、保存したかも確かめてください |
+| `invalid_client` | 開発者ページの OAuth2 で、**公開クライアント** (Public Client) がオンになっていません |
 
 確認画面で「キャンセル」を押した場合もここに来ます。**つなぎ直す** を押すと、もう一度出ます。
 
@@ -52,7 +52,7 @@ OBS の URL も同じ数字に変えます。
 
 ## 何日かおきに Discord の確認画面が出る
 
-方法 B の人は、開発者ページの OAuth2 で **Public Client** がオンになっているか確かめてください。
+方法 B の人は、開発者ページの OAuth2 で **公開クライアント** (Public Client) がオンになっているか確かめてください。
 
 ## 使うのをやめる
 
