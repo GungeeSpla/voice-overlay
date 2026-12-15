@@ -788,6 +788,7 @@ function applyPreset(key, look) {
 let pendingPreset = null;
 function confirmPreset(key, look) {
   pendingPreset = { key, look };
+  $('presetDialogTitle').textContent = `「${key.slice(key.indexOf(':') + 1)}」に切り替えますか？`;
   $('dialogPresetName').value = '';
   $('dialogError').textContent = '';
   $('presetDialog').showModal();

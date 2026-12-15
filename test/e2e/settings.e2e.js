@@ -381,7 +381,7 @@ test('保存していないデザインがあるときは、プリセットを�
   await click(await center(tile('デフォルト')));
   await until(async () => !(await direction()), 'デフォルトに戻る');
 
-  // 編集すると聞く。キャンセルなら何も変えない
+  // 編集すると聞く。切り替えないなら何も変えない
   await click(await center(align('中央')));
   await click(await center(tile('横並び')));
   await until(dialogOpen, '確認が出る（編集後）');
@@ -407,12 +407,12 @@ test('保存していないデザインがあるときは、プリセットを�
   await until(async () => !(await direction()), '保存したプリセットに戻る');
   assert.equal(await dialogOpen(), false);
 
-  // 後片付け: 保存せずに適用も確かめてから、デフォルトと標準に戻す
+  // 後片付け: 保存せずに切り替えも確かめてから、デフォルトと標準に戻す
   await click(await center(align('下'))); // どのプリセットとも違う形にする
   await click(await center(tile('デフォルト')));
   await until(dialogOpen, '確認が出る（後片付け）');
   await click(await center(`document.querySelector('#dialogDiscard')`));
-  await until(async () => !(await dialogOpen()), '保存せずに適用する');
+  await until(async () => !(await dialogOpen()), '保存せずに切り替える');
   await click(await center(`document.querySelector('[aria-label="中央寄せを削除"]')`));
   await until(() => page.read(`!document.querySelector('[aria-label="中央寄せを削除"]')`), '保存したプリセットを消す');
   await click(await center(mode('標準')));
