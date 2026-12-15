@@ -25,6 +25,7 @@ export const DEFAULT_LOOK = {
   nameBackColor: '#1e2124', // 背景か縁取りの色
   nameBackOpacity: 95,
   nameSize: 14,
+  nameInnerScale: 100, // アイコンに重ねた名前の大きさ (%)。帯も同じ比率で広がる
   nameX: 0,
   nameY: 0,
 };
@@ -59,6 +60,7 @@ export const LOOK_VALIDATORS = {
   nameBackColor: isColor,
   nameBackOpacity: range(0, 100),
   nameSize: range(8, 100),
+  nameInnerScale: range(50, 200),
   nameX: range(-500, 500),
   nameY: range(-500, 500),
 };

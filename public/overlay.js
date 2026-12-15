@@ -155,67 +155,81 @@ function updateNameRing(row, member, look) {
     row.ringKey = null;
     return;
   }
-  const key = [member.id, member.name, look.size, look.scale, look.nameSize, look.nameStyle].join('\n');
+  const key = [member.id, member.name, look.size, look.scale, look.nameInnerScale, look.nameStyle].join('\n');
   if (row.ringKey === key) return;
   row.ringKey = key;
   row.ring?.remove();
   const size = look.size * look.scale;
-  const fontSize = Math.min(look.nameSize * look.scale, size * 0.2 * 0.6); // 帯からはみ出さない大きさまで
   const center = size / 2;
-  // 帯の太さはアイコンの大きさの20%で固定し、外側を枠にぴったり合わせる。radius は帯の中心 (文字の中心) が通る円
-  const thickness = size * 0.2;
+  // 帯の太さはアイコンの大きさの20%を基準に、文字の大きさの設定と同じ比率で広げる。外側は枠にぴったり合わせる
+  // radius は帯の中心 (文字の中心) が通る円
+  const thickness = Math.min(size * 0.2 * (look.nameInnerScale / 100), size * 0.45);
+  const fontSize = thickness * 0.6;
   const radius = center - thickness / 2;
-  const id = `vo_ring_${member.id}`;
   const svg = document.createElementNS(SVG, 'svg');
   svg.setAttribute('class', 'vo_name_ring');
   svg.setAttribute('viewBox', `0 0 ${size} ${size}`);
   svg.setAttribute('aria-hidden', 'true');
-  const guide = document.createElementNS(SVG, 'path');
-  guide.id = id;
-  guide.setAttribute('d', `M ${center - radius} ${center} A ${radius} ${radius} 0 0 0 ${center + radius} ${center}`);
-  guide.setAttribute('fill', 'none');
   const back = document.createElementNS(SVG, 'path');
   back.setAttribute('class', 'vo_ring_back');
   back.setAttribute('stroke-width', thickness);
   back.setAttribute('stroke-linecap', look.nameStyle === 'capsule' ? 'round' : 'butt');
   if (look.nameStyle === 'outline' || look.nameStyle === 'text') back.setAttribute('display', 'none');
-  const text = document.createElementNS(SVG, 'text');
-  text.setAttribute('font-size', fontSize);
-  text.setAttribute('dominant-baseline', 'central');
+  const text = document.createElementNS(SVG, 'g');
   text.setAttribute('stroke-width', 4 * look.scale);
-  const path = document.createElementNS(SVG, 'textPath');
-  path.setAttribute('href', `#${id}`);
-  path.setAttribute('startOffset', '50%');
-  path.setAttribute('text-anchor', 'middle');
-  path.textContent = member.name;
-  text.append(path);
-  svg.append(guide, back, text);
+  svg.append(back, text);
   row.ring = svg;
-  row.ringSize = { center, radius, fontSize, thickness };
+  row.ringSize = { center, radius, fontSize, thickness, name: member.name };
   row.img.after(svg);
   layoutRing(row);
 }
 
-/** 帯は名前の長さに合わせて、下側の中央から両側へ伸ばす。帯の端は中心に向かって切る。帯は150度までで、それより長い名前は字を小さくする */
+/**
+ * 名前を1文字ずつ弧の上に置き、中心の方へ向けて回す。帯は名前の長さに合わせて、下側の中央から両側へ伸ばし、端は中心に向かって切る。
+ * 帯は150度までで、それより長い名前は字を小さくする。
+ * textPath を使うと、きつい弧では濁点などが文字から離れてしまうので、文字 (書記素) ごとに置く
+ */
 const RING_ANGLE = (150 / 180) * Math.PI;
+const graphemes = new Intl.Segmenter('ja', { granularity: 'grapheme' });
 function layoutRing(row) {
-  const { center, radius, fontSize } = row.ringSize;
-  const path = row.ring.querySelector('textPath');
-  const text = row.ring.querySelector('text');
-  text.setAttribute('font-size', fontSize);
+  const { center, radius, fontSize, thickness, name } = row.ringSize;
+  const group = row.ring.querySelector('g');
+  const chars = [...graphemes.segment(name)].map(({ segment }) => {
+    const text = document.createElementNS(SVG, 'text');
+    text.setAttribute('font-size', fontSize);
+    text.setAttribute('text-anchor', 'middle');
+    text.setAttribute('dominant-baseline', 'central');
+    text.textContent = segment;
+    return text;
+  });
+  group.replaceChildren(...chars);
+  let widths = chars.map((text) => text.getComputedTextLength());
+  let length = widths.reduce((sum, width) => sum + width, 0);
   const max = RING_ANGLE * radius * 0.85;
-  let length = text.getComputedTextLength();
   if (length > max) {
-    text.setAttribute('font-size', (fontSize * max) / length); // 字の形を崩さないように、詰めずに小さくする
+    // 字の形を崩さないように、詰めずに小さくする
+    const ratio = max / length;
+    for (const text of chars) text.setAttribute('font-size', fontSize * ratio);
+    widths = widths.map((width) => width * ratio);
     length = max;
   }
-  const round = row.ring.querySelector('.vo_ring_back').getAttribute('stroke-linecap') === 'round';
+  // 左端から順に置く。下側の弧を左から右へ進むと、角度は小さくなる
+  let along = 0;
+  chars.forEach((text, i) => {
+    const angle = Math.PI / 2 + (length / 2 - (along + widths[i] / 2)) / radius;
+    along += widths[i];
+    const x = center + radius * Math.cos(angle);
+    const y = center + radius * Math.sin(angle);
+    text.setAttribute('x', x);
+    text.setAttribute('y', y);
+    text.setAttribute('transform', `rotate(${((angle - Math.PI / 2) * 180) / Math.PI} ${x} ${y})`);
+  });
+  const back = row.ring.querySelector('.vo_ring_back');
   // 丸い端は線の外に出るので、その分だけ短く描いて、見た目の長さを合わせる
-  const capAngle = round ? row.ringSize.thickness / radius : 0;
-  const angle = Math.min(RING_ANGLE, (length + row.ringSize.thickness * 1.2) / radius) - capAngle;
+  const capAngle = back.getAttribute('stroke-linecap') === 'round' ? thickness / radius : 0;
+  const angle = Math.min(RING_ANGLE, (length + thickness * 1.2) / radius) - capAngle;
   const point = (a) => `${center + radius * Math.cos(a)} ${center + radius * Math.sin(a)}`;
-  row.ring.querySelector('.vo_ring_back').setAttribute('d',
-    `M ${point(Math.PI / 2 + angle / 2)} A ${radius} ${radius} 0 0 0 ${point(Math.PI / 2 - angle / 2)}`);
+  back.setAttribute('d', `M ${point(Math.PI / 2 + angle / 2)} A ${radius} ${radius} 0 0 0 ${point(Math.PI / 2 - angle / 2)}`);
 }
 
 /** アイコンの中に置いた名前が帯の幅に収まらないときは、収まるまで字を小さくする */
@@ -338,6 +352,7 @@ function applyLook(look) {
     'name-color': look.nameColor,
     'name-back': rgba(look.nameBackColor, look.nameBackOpacity / 100),
     'name-size': `${look.nameSize * look.scale}px`,
+    'name-inner': look.nameInnerScale / 100,
     'name-x': `${look.nameX * look.scale}px`,
     'name-y': `${look.nameY * look.scale}px`,
   };

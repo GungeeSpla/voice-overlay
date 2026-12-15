@@ -108,8 +108,9 @@ body { background-color: initial; font-family: var(--font-primary), sans-serif; 
 :where(.vo_place_inside) .Voice_user__8fGwX { display: flex; flex-direction: column; inset: 0; justify-content: flex-end; padding: 0; position: absolute; transform: none; }
 :where(.vo_place_inside.vo_shape_circle, .vo_place_inside.vo_shape_standing li:not(.vo_has_image)) .Voice_user__8fGwX { clip-path: circle(50%); }
 :where(.vo_place_inside.vo_shape_rounded) .Voice_user__8fGwX { clip-path: inset(0 round 18%); }
-/* 帯の高さはアイコンの大きさの28%で固定し、字はその中に収める。長い名前は overlay.js が --vo-name-fit で字を小さくする */
-:where(.vo_place_inside) .Voice_name__TALd9 { align-items: center; border-radius: 0; box-sizing: border-box; display: flex; font-size: calc(min(var(--vo-name-size), var(--vo-size) * .28 * .55) * var(--vo-name-fit, 1)); height: calc(var(--vo-size) * .28); justify-content: center; line-height: 1; overflow: hidden; padding: 0 16% calc(var(--vo-size) * .04); white-space: nowrap; transform: translate(var(--vo-name-x), var(--vo-name-y)); }
+/* 帯の高さはアイコンの大きさの28%を基準に、文字の大きさの設定 (--vo-name-inner) と同じ比率で広げる。字は帯の高さの55%
+   長い名前は overlay.js が --vo-name-fit で字だけを小さくする */
+:where(.vo_place_inside) .Voice_name__TALd9 { align-items: center; border-radius: 0; box-sizing: border-box; display: flex; font-size: calc(var(--vo-size) * .28 * .55 * var(--vo-name-inner, 1) * var(--vo-name-fit, 1)); height: min(calc(var(--vo-size) * .28 * var(--vo-name-inner, 1)), 60%); justify-content: center; line-height: 1; overflow: hidden; padding: 0 16% calc(var(--vo-size) * .04); white-space: nowrap; transform: translate(var(--vo-name-x), var(--vo-name-y)); }
 /* 縁に沿わせるときは、overlay.js が作る SVG で描く */
 :where(.vo_place_around) .Voice_user__8fGwX { display: none; }
 .vo_name_ring { height: var(--vo-size); left: 0; overflow: visible; pointer-events: none; position: absolute; top: 0; width: var(--vo-size); }

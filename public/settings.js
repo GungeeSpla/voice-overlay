@@ -606,7 +606,12 @@ const LOOK_GROUPS = {
     ['名前の表示', [{ key: 'names', toggle: true }]],
     ['配置', [{ key: 'namePlace', choices: { side: '横', inside: 'アイコンの中', around: 'アイコンに沿う' } }], (look) => look.names, '「アイコンに沿う」は、画像の形が丸のときだけ使えます。'],
     ['スタイル', [{ key: 'nameStyle', choices: { rounded: '角丸背景', capsule: 'カプセル型背景', outline: '縁取り', text: '文字のみ' } }], (look) => look.names],
-    ['文字', [{ key: 'nameColor', color: true }, { key: 'nameSize', min: 8, max: 60, unit: 'px' }], (look) => look.names],
+    // アイコンに重ねるときは、帯ごと大きさを変えるので % で指定する
+    ['文字', [
+      { key: 'nameColor', color: true },
+      { key: 'nameSize', min: 8, max: 60, unit: 'px', when: (look) => look.namePlace === 'side' },
+      { key: 'nameInnerScale', min: 50, max: 200, step: 5, unit: '%', when: (look) => look.namePlace !== 'side' },
+    ], (look) => look.names],
     ['背景・縁取り', [{ key: 'nameBackColor', color: true }, { key: 'nameBackOpacity', min: 0, max: 100, unit: '%' }], (look) => look.names && look.nameStyle !== 'text'],
     ['位置（左右）', [{ key: 'nameX', min: -200, max: 200, unit: 'px' }], (look) => look.names && !(look.namePlace === 'around' && look.shape === 'circle')],
     ['位置（上下）', [{ key: 'nameY', min: -200, max: 200, unit: 'px' }], (look) => look.names && !(look.namePlace === 'around' && look.shape === 'circle')],

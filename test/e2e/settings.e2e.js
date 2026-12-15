@@ -527,7 +527,7 @@ test('名前をアイコンの中や縁に重ねられる', { skip }, async () =
 
   // アイコンに沿う: 名前を SVG の弧に沿わせ、元の名前は隠す
   await choose('アイコンに沿う');
-  await until(() => page.read(`${row}.querySelector('.vo_name_ring textPath')?.textContent === 'りんご'`), '縁に沿った名前が出る');
+  await until(() => page.read(`${row}.querySelector('.vo_name_ring g')?.textContent === 'りんご'`), '縁に沿った名前が出る');
   assert.equal(await page.read(`getComputedStyle(${row}.querySelector('.Voice_user__8fGwX')).display`), 'none');
   assert.equal(await page.read(`[...document.querySelectorAll('.fields > *')].some((e) => e.textContent === '位置（上下）' && e.offsetParent)`), false, '位置の項目は使えないので隠す');
 
