@@ -65,6 +65,8 @@ function avatarUrl({ id, avatar, discriminator }) {
 // ズーム: 話している間、拡大率の目標をばらばらに選び直し、ばねのように行き過ぎながら追いかける
 // 目標は大きい・小さいを交互にして、めりはりを付ける。拡大率は100%から140%で、100%を下回らない
 // 目標を変える間隔は「動きの速さ」の6分の1前後 (初期値の0.6秒なら100ミリ秒前後)
+// 画面に出す拡大率は、コマ落としのように「動きの速さ」の12分の1 (初期値で50ミリ秒) ごとにしか更新しない。
+// 滑らかに見せず、ガクガクと飛ぶように見せるため
 let zoomLook = null;
 let zoomFrame = null;
 const zoomStates = new WeakMap();
@@ -75,11 +77,11 @@ function zoomStep(now) {
   for (const img of document.querySelectorAll('.Voice_avatar__htiqH')) {
     const moving = img.parentNode.classList.contains('vo_moving');
     let z = zoomStates.get(img);
-    if (!z) zoomStates.set(img, z = { value: 0, velocity: 0, target: 0, next: 0, last: now });
+    if (!z) zoomStates.set(img, z = { value: 0, velocity: 0, target: 0, next: 0, last: now, shown: 0, hold: 0 });
     if (!moving) {
       z.target = 0;
       z.next = 0;
-      if (z.value === 0) {
+      if (z.value === 0 && z.shown === 0) {
         z.last = now;
         continue;
       }
@@ -96,7 +98,11 @@ function zoomStep(now) {
       z.value = 0;
       z.velocity = 0;
     }
-    img.style.setProperty('--vo-zoom', z.value.toFixed(4));
+    if (now >= z.hold || (z.value === 0 && z.target === 0)) {
+      z.shown = z.value;
+      z.hold = now + (zoomLook.speed * 1000) / 12;
+      img.style.setProperty('--vo-zoom', z.shown.toFixed(4));
+    }
   }
   zoomFrame = requestAnimationFrame(zoomStep);
 }
