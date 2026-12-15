@@ -456,6 +456,49 @@ test('URLをコピーすると、URLが選択された状態になる', { skip }
   await click(await center(`document.querySelector('h1')`)); // 選択を外す
 });
 
+test('動きのズームは、話している間だけ枠の中で拡大率を切り替える', { skip }, async () => {
+  const mode = (text) => `[...document.querySelectorAll('#lookMode label')].find((l) => l.textContent === ${JSON.stringify(text)})`;
+  const motion = (text) => `[...document.querySelectorAll('#lookFields label')].find((l) => l.textContent.trim() === ${JSON.stringify(text)})`;
+  const img = `${PREVIEW_ROW('りんご')}.querySelector('img')`;
+  // 拡大で切り取る幅 (%) と、枠の大きさ
+  const sample = () => page.read(`(() => {
+    const i = ${img}; const r = i.getBoundingClientRect();
+    const m = getComputedStyle(i).objectViewBox.match(/inset\\(([0-9.]+)%\\)/);
+    return { inset: m ? Number(m[1]) : 0, size: r.width + 'x' + r.height };
+  })()`);
+  const choose = async (text) => {
+    await click(await center(img, true), 'right');
+    await until(menuItems, 'メニューが開く');
+    await click(await center(MENU_ITEM(text)));
+  };
+  await click(await center(`document.querySelector('#tab-design')`));
+  await click(await center(mode('カスタマイズ')));
+  await until(() => page.read(`!document.querySelector('#lookFields').hidden`), 'カスタマイズの項目が出る');
+  await page.read(`${motion('ズーム')}.scrollIntoView({ block: 'center' })`);
+  await click(await center(motion('ズーム')));
+  await until(() => page.read(`${PREVIEW}.contentDocument.body.classList.contains('vo_motion_zoom')`), 'ズームになる');
+
+  await choose('話している');
+  await until(async () => (await sample()).inset > 0, '拡大し始める');
+  const samples = [];
+  for (let i = 0; i < 20; i++, await sleep(30)) samples.push(await sample());
+  assert.equal(new Set(samples.map((x) => x.size)).size, 1, '枠の大きさは変わらない');
+  assert.ok(new Set(samples.map((x) => x.inset)).size >= 5, '拡大率が切り替わる');
+  // 125%までなので、切り取る幅は片側10%まで
+  assert.ok(samples.every((x) => x.inset >= 0 && x.inset <= 10), JSON.stringify(samples));
+
+  await choose('話していない');
+  await until(async () => (await sample()).inset === 0, '話し終えたら100%に戻る');
+
+  await choose('固定しない');
+  await page.read(`${motion('なし')}.scrollIntoView({ block: 'center' })`);
+  await click(await center(motion('なし')));
+  await until(() => page.read(`${PREVIEW}.contentDocument.body.classList.contains('vo_motion_none')`), '動きをなしに戻す');
+  await page.read(`scrollTo(0, 0)`);
+  await click(await center(mode('標準')));
+  await click(await center(`document.querySelector('#tab-people')`));
+});
+
 test('ページで例外が起きていない', { skip }, () => {
   assert.deepEqual(page.errors, []);
 });

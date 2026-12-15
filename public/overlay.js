@@ -62,9 +62,17 @@ function avatarUrl({ id, avatar, discriminator }) {
     : `https://cdn.discordapp.com/embed/avatars/${Number(discriminator) % 5}.png`;
 }
 
-/** グワングワンの拡大率を、1往復ごとにばらばらにする。0 が等倍で、.3 なら130% */
-function shuffleZoom(img) {
-  for (const n of [1, 2, 3]) img.style.setProperty(`--vo-zoom-${n}`, (0.04 + Math.random() * 0.26).toFixed(3));
+// ズーム: 話している間、短い間隔で拡大率をばらばらに切り替える。なめらかにつながず、飛ぶように変える
+// 間隔は「動きの速さ」の12分の1 (初期値の0.6秒なら50ミリ秒)。拡大率は100%から125%
+let zoomLook = null;
+let zoomTimer = null;
+function zoomStep() {
+  zoomTimer = null;
+  if (zoomLook?.motion !== 'zoom') return;
+  for (const img of document.querySelectorAll('.vo_moving > .Voice_avatar__htiqH')) {
+    img.style.setProperty('--vo-zoom', (Math.random() * 0.25).toFixed(3));
+  }
+  zoomTimer = setTimeout(zoomStep, (zoomLook.speed * 1000) / 12);
 }
 
 function createRow() {
@@ -72,12 +80,8 @@ function createRow() {
   const img = document.createElement('img');
   li.append(img);
   // 話し終わったら、今の1往復が終わって元の位置に戻ったところで止める。途中で止めると位置が飛ぶ
-  img.addEventListener('animationiteration', (e) => {
+  img.addEventListener('animationiteration', () => {
     if (!li.classList.contains('wrapper_speaking')) li.classList.remove('vo_moving');
-    else if (e.animationName === 'vo-zoom') shuffleZoom(img);
-  });
-  img.addEventListener('animationstart', (e) => {
-    if (e.animationName === 'vo-zoom') shuffleZoom(img);
   });
   if (options.hide_names) return { li, img };
   const user = document.createElement('div');
@@ -164,7 +168,8 @@ function updateRow(row, member, look) {
     // ここから下は StreamKit にないクラス。画像を登録した人と、「見た目」の動きを使うときにだけ付ける
     member.images && 'vo_has_image',
     member.images?.speaking && 'vo_has_speaking_image',
-    hasMotion && (member.speaking || li.classList.contains('vo_moving')) && 'vo_moving',
+    // ズームは往復しないので、話し終わったらすぐ止める
+    hasMotion && (member.speaking || (look.motion !== 'zoom' && li.classList.contains('vo_moving'))) && 'vo_moving',
   ));
   setAttribute(li, 'data-userid', member.id);
   setAttribute(img, 'class', classes(
@@ -225,6 +230,8 @@ function applyLook(look) {
 
 function render({ members, look }) {
   applyLook(look);
+  zoomLook = look;
+  if (look?.motion === 'zoom' && !zoomTimer) zoomStep();
   const speakingOnly = options.limit_speaking || look?.silent === 'hide';
   const shown = members
     .filter((member) => (!speakingOnly || member.speaking) && (!only || member.id === only))

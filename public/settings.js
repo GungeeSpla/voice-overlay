@@ -576,7 +576,7 @@ const LOOK_GROUPS = {
     ['全体の倍率', [{ key: 'scale', min: 0.5, max: 3, step: 0.1, unit: '倍' }]],
   ],
   発話中の表示: [
-    ['動き', [{ key: 'motion', choices: { none: 'なし', blink: '点滅', bounce: 'ぴょこぴょこ', zoom: 'グワングワン' } }]],
+    ['動き', [{ key: 'motion', choices: { none: 'なし', blink: '点滅', bounce: 'ぴょこぴょこ', zoom: 'ズーム' } }]],
     ['動きの速さ', [{ key: 'speed', min: 0.2, max: 2, step: 0.1, unit: '秒' }], (look) => look.motion !== 'none'],
     ['縁取り・光', [
       { key: 'outline', toggle: '縁取り' },
