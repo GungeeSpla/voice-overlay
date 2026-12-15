@@ -484,8 +484,8 @@ test('動きのズームは、話している間だけ枠の中で拡大率を�
   for (let i = 0; i < 20; i++, await sleep(30)) samples.push(await sample());
   assert.equal(new Set(samples.map((x) => x.size)).size, 1, '枠の大きさは変わらない');
   assert.ok(new Set(samples.map((x) => x.inset)).size >= 5, '拡大率が切り替わる');
-  // 125%までなので、切り取る幅は片側10%まで
-  assert.ok(samples.every((x) => x.inset >= 0 && x.inset <= 10), JSON.stringify(samples));
+  // 行き過ぎても150%までなので、切り取る幅は片側17%まで
+  assert.ok(samples.every((x) => x.inset >= 0 && x.inset <= 17), JSON.stringify(samples));
 
   await choose('話していない');
   await until(async () => (await sample()).inset === 0, '話し終えたら100%に戻る');

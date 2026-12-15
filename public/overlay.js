@@ -62,17 +62,43 @@ function avatarUrl({ id, avatar, discriminator }) {
     : `https://cdn.discordapp.com/embed/avatars/${Number(discriminator) % 5}.png`;
 }
 
-// ズーム: 話している間、短い間隔で拡大率をばらばらに切り替える。なめらかにつながず、飛ぶように変える
-// 間隔は「動きの速さ」の12分の1 (初期値の0.6秒なら50ミリ秒)。拡大率は100%から125%
+// ズーム: 話している間、拡大率の目標をばらばらに選び直し、ばねのように行き過ぎながら追いかける
+// 目標は大きい・小さいを交互にして、めりはりを付ける。拡大率は100%から140%で、100%を下回らない
+// 目標を変える間隔は「動きの速さ」の6分の1前後 (初期値の0.6秒なら100ミリ秒前後)
 let zoomLook = null;
-let zoomTimer = null;
-function zoomStep() {
-  zoomTimer = null;
+let zoomFrame = null;
+const zoomStates = new WeakMap();
+function zoomStep(now) {
+  zoomFrame = null;
   if (zoomLook?.motion !== 'zoom') return;
-  for (const img of document.querySelectorAll('.vo_moving > .Voice_avatar__htiqH')) {
-    img.style.setProperty('--vo-zoom', (Math.random() * 0.25).toFixed(3));
+  // 話し終えた人も、100%に戻りきるまで動かす
+  for (const img of document.querySelectorAll('.Voice_avatar__htiqH')) {
+    const moving = img.parentNode.classList.contains('vo_moving');
+    let z = zoomStates.get(img);
+    if (!z) zoomStates.set(img, z = { value: 0, velocity: 0, target: 0, next: 0, last: now });
+    if (!moving) {
+      z.target = 0;
+      z.next = 0;
+      if (z.value === 0) {
+        z.last = now;
+        continue;
+      }
+    } else if (now >= z.next) {
+      z.target = z.target > 0.15 ? Math.random() * 0.08 : 0.2 + Math.random() * 0.2;
+      z.next = now + ((zoomLook.speed * 1000) / 6) * (0.6 + Math.random() * 0.8);
+    }
+    const dt = Math.min(now - z.last, 50) / 1000;
+    z.last = now;
+    // 強めのばねと弱めの減衰で、少し行き過ぎてから落ち着く
+    z.velocity += (900 * (z.target - z.value) - 28 * z.velocity) * dt;
+    z.value = Math.min(0.5, Math.max(0, z.value + z.velocity * dt));
+    if ((z.value === 0 && z.velocity < 0) || (z.target === 0 && z.value < 0.002 && Math.abs(z.velocity) < 0.05)) {
+      z.value = 0;
+      z.velocity = 0;
+    }
+    img.style.setProperty('--vo-zoom', z.value.toFixed(4));
   }
-  zoomTimer = setTimeout(zoomStep, (zoomLook.speed * 1000) / 12);
+  zoomFrame = requestAnimationFrame(zoomStep);
 }
 
 function createRow() {
@@ -231,7 +257,7 @@ function applyLook(look) {
 function render({ members, look }) {
   applyLook(look);
   zoomLook = look;
-  if (look?.motion === 'zoom' && !zoomTimer) zoomStep();
+  if (look?.motion === 'zoom' && !zoomFrame) zoomFrame = requestAnimationFrame(zoomStep);
   const speakingOnly = options.limit_speaking || look?.silent === 'hide';
   const shown = members
     .filter((member) => (!speakingOnly || member.speaking) && (!only || member.id === only))
