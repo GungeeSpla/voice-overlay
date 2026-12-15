@@ -287,8 +287,20 @@ function update() {
   if (isPreview) fitPreview();
 }
 
-// 設定画面の見本。通話中ならその参加者、そうでなければ仮の参加者を出し、順番に話しているように見せる
-let speaker = 0;
+// 設定画面の見本。通話中ならその参加者、そうでなければ仮の参加者を出し、ときどき話しているように見せる。
+// 右クリックのメニューで、人ごとに「話している」「話していない」に固定できる
+const speakingModes = new Map(); // id → 'on' | 'off'。ないときはランダム
+const talking = new Set(); // ランダムで話している人
+function talk(ids) {
+  for (const id of ids) {
+    // 話し始めは少なめ、話し終わりは多めにして、話している人が何人もそろわないようにする
+    if (talking.has(id) ? Math.random() < 0.35 : Math.random() < 0.15) talking.has(id) ? talking.delete(id) : talking.add(id);
+  }
+}
+function previewSpeaking(member) {
+  const mode = speakingModes.get(member.id);
+  return mode ? mode === 'on' : member.speaking || talking.has(member.id);
+}
 function previewState({ members, look }) {
   const sample = (id, name) => ({ id, name, avatar: null, discriminator: id, images: null, order: null });
   const people = members.length ? members : [sample('1', 'ユーザー 1'), sample('2', 'ユーザー 2'), sample('3', 'ユーザー 3')];
@@ -296,7 +308,7 @@ function previewState({ members, look }) {
   const showMute = look?.muteIcon && people.length > 1 && !people.some((m) => m.mute || m.self_mute || m.deaf || m.self_deaf);
   return {
     look,
-    members: people.map((member, i) => ({ ...member, ...(showMute && i === people.length - 1 && { self_mute: true }), speaking: member.speaking || i === speaker % people.length })),
+    members: people.map((member, i) => ({ ...member, ...(showMute && i === people.length - 1 && { self_mute: true }), speaking: previewSpeaking(member) })),
   };
 }
 // 大きな立ち絵でも全体が見えるように縮める
@@ -312,9 +324,15 @@ function fitPreview() {
 if (isPreview) {
   list.addEventListener('load', fitPreview, true); // 画像の大きさは読み込むまで分からない
   setInterval(() => {
-    speaker += 1;
+    talk((state.members.length ? state.members : [{ id: '1' }, { id: '2' }, { id: '3' }]).map((m) => m.id));
     update();
-  }, 1500);
+  }, 400);
+  addEventListener('message', (e) => {
+    if (e.origin !== location.origin || e.source !== parent || e.data?.type !== 'speaking') return;
+    speakingModes.clear();
+    for (const [id, mode] of Object.entries(e.data.modes)) if (mode === 'on' || mode === 'off') speakingModes.set(id, mode);
+    update();
+  });
   // クリックした人を設定画面で編集できるようにし、右クリックでメニューを出す。仮の参加者は編集できない
   document.head.append(Object.assign(document.createElement('style'), { textContent: 'li[data-userid]:not([data-userid="1"],[data-userid="2"],[data-userid="3"]) { cursor: pointer; }' }));
   list.addEventListener('click', (e) => {

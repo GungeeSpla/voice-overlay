@@ -228,6 +228,14 @@ document.body.append(menu);
 
 let menuOpener = null;
 
+// プレビューでの発話の見せ方。保存はせず、この画面を開いている間だけ使う
+const previewSpeaking = new Map(); // id → 'on' | 'off'。ないときはランダム
+const SPEAKING_MODES = { on: '話している', off: '話していない', random: 'ランダム' };
+function sendPreviewSpeaking() {
+  $('preview').contentWindow.postMessage({ type: 'speaking', modes: Object.fromEntries(previewSpeaking) }, location.origin);
+}
+$('preview').addEventListener('load', sendPreviewSpeaking); // 読み込み直したプレビューにも伝える
+
 function openMenu(id, x, y) {
   const person = state?.people.find((p) => p.id === id);
   if (!person) return;
@@ -247,6 +255,21 @@ function openMenu(id, x, y) {
     item('後ろへ移動', () => moveWithin(id, index + 1), index === last),
     item('最後へ移動', () => moveWithin(id, last), index === last),
   );
+  // プレビューに出ている人だけ、発話の見せ方を選べる
+  if (person.inCall && !person.hidden) {
+    const current = previewSpeaking.get(id) ?? 'random';
+    menu.append(element('hr'), element('div', { className: 'menu-title', text: 'プレビューでの発話' }),
+      ...Object.entries(SPEAKING_MODES).map(([mode, text]) => {
+        const button = element('button', { role: 'menuitemradio', onclick: () => {
+          closeMenu(true);
+          if (mode === 'random') previewSpeaking.delete(id);
+          else previewSpeaking.set(id, mode);
+          sendPreviewSpeaking();
+        } }, icon('check'), text);
+        button.ariaChecked = String(mode === current);
+        return button;
+      }));
+  }
   menu.hidden = false;
   const { width, height } = menu.getBoundingClientRect();
   menu.style.left = `${Math.max(4, Math.min(x, innerWidth - width - 4))}px`;

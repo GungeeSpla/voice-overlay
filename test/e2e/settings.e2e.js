@@ -177,7 +177,7 @@ test('カードをドラッグして並べ替えられ、離したときに編�
 test('カードの右クリックでメニューが開き、移動できる', { skip }, async () => {
   await resetOrder();
   await click(await center(CARD('みかん')), 'right');
-  assert.deepEqual(await menuItems(), ['設定を開く', '表示しない', '先頭へ移動（無効）', '前へ移動（無効）', '後ろへ移動', '最後へ移動']);
+  assert.deepEqual(await menuItems(), ['設定を開く', '表示しない', '先頭へ移動（無効）', '前へ移動（無効）', '後ろへ移動', '最後へ移動', '話している', '話していない', 'ランダム']);
   await click(await center(MENU_ITEM('最後へ移動')));
   await until(() => sameOrder(['りんご', '配信者', '配信者のサブPC', 'みかん']), '最後へ移動');
   assert.equal(await menuItems(), null);
@@ -236,6 +236,42 @@ test('プレビューの右クリックでメニューが開き、クリック�
   await until(() => page.read(`document.querySelector('.editor-head')?.textContent === '配信者'`), '編集欄が開く');
   assert.equal(await menuItems(), null);
   await click(await center(`document.querySelector('.editor [aria-label="閉じる"]')`));
+});
+
+test('プレビューの右クリックで、発話の見せ方を固定できる', { skip }, async () => {
+  const speaking = (name) => page.read(`${PREVIEW_ROW(name)}.classList.contains('wrapper_speaking')`);
+  /** ms の間、ずっと期待どおりか */
+  const always = async (name, expected, ms = 1500) => {
+    for (const end = Date.now() + ms; Date.now() < end; await sleep(100)) if (await speaking(name) !== expected) return false;
+    return true;
+  };
+  const choose = async (name, text) => {
+    await click(await center(`${PREVIEW_ROW(name)}.querySelector('img')`, true), 'right');
+    await until(menuItems, 'メニューが開く');
+    await click(await center(MENU_ITEM(text)));
+  };
+  const checked = () => page.read(`document.querySelector('.menu [aria-checked=true]')?.textContent`);
+
+  await click(await center(`${PREVIEW_ROW('りんご')}.querySelector('img')`, true), 'right');
+  await until(menuItems, 'メニューが開く');
+  assert.equal(await checked(), 'ランダム'); // 初めはランダム
+  await key('Escape', 'Escape', 27);
+
+  await choose('りんご', '話している');
+  await until(() => speaking('りんご'), 'りんごが話し始める');
+  assert.ok(await always('りんご', true), 'りんごが話し続ける');
+  await choose('みかん', '話していない'); // 見本では、みかんは本当に話している
+  await until(async () => !(await speaking('みかん')), 'みかんが話し終える');
+  assert.ok(await always('みかん', false), 'みかんが話していないことになる');
+
+  await click(await center(`${PREVIEW_ROW('りんご')}.querySelector('img')`, true), 'right');
+  await until(menuItems, 'メニューが開く');
+  assert.equal(await checked(), '話している');
+  await key('Escape', 'Escape', 27);
+  await choose('りんご', 'ランダム');
+  await choose('みかん', 'ランダム');
+  await until(() => speaking('みかん'), 'みかんが本当の発話に戻る');
+  await until(async () => !(await speaking('りんご')), 'りんごがランダムに戻る', 15000);
 });
 
 test('プリセットを選ぶと、プレビューに反映される', { skip }, async () => {
