@@ -15,7 +15,7 @@ export const DEFAULT_LOOK = {
   speed: 0.6, // 動きの1往復にかかる秒数
   lipSync: false, // 話している間、通常の画像と話しているときの画像を交互に出す
   imageFade: false, // 登録した画像を滑らかに切り替える。lipSync のときは使わない
-  silent: 'show', // 話していない人: show | dim | hide
+  silent: 'show', // 話していない人: show | dim | translucent | hide | latest (話している人のうち、最後に話し始めた1人だけを出す)
   enterFade: false, // 入退室のとき、現れ方・消え方とほかの人の移動を滑らかにする
   muteIcon: false,
   names: true,
@@ -50,7 +50,7 @@ export const LOOK_VALIDATORS = {
   speed: range(0.2, 3),
   lipSync: isBoolean,
   imageFade: isBoolean,
-  silent: oneOf('show', 'dim', 'hide'),
+  silent: oneOf('show', 'dim', 'translucent', 'hide', 'latest'),
   enterFade: isBoolean,
   muteIcon: isBoolean,
   names: isBoolean,

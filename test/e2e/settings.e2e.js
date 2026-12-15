@@ -550,6 +550,52 @@ test('名前をアイコンの中や縁に重ねられる', { skip }, async () =
   await click(await center(`document.querySelector('#tab-people')`));
 });
 
+test('話していない人を半透明にでき、「最新の発話者のみ」では最後に話し始めた1人だけを出す', { skip }, async () => {
+  const mode = (text) => `[...document.querySelectorAll('#lookMode label')].find((l) => l.textContent === ${JSON.stringify(text)})`;
+  const silent = (text) => `[...document.querySelectorAll('#lookFields label')].find((l) => l.textContent.trim() === ${JSON.stringify(text)})`;
+  const names = () => page.read(`[...${PREVIEW}.contentDocument.querySelectorAll('li[data-userid]:not(.vo_leaving) .Voice_name__TALd9')].map((n) => n.textContent)`);
+  const shows = (expected, message) => until(async () => JSON.stringify(await names()) === JSON.stringify(expected), message);
+  const choose = async (name, text) => {
+    await click(await center(CARD(name)), 'right');
+    await until(menuItems, 'メニューが開く');
+    await click(await center(MENU_ITEM(text)));
+  };
+  const everyone = await cards();
+  for (const name of everyone) await choose(name, '話していない');
+
+  await click(await center(`document.querySelector('#tab-design')`));
+  await click(await center(mode('カスタマイズ')));
+  await until(() => page.read(`!document.querySelector('#lookFields').hidden`), 'カスタマイズの項目が出る');
+  // 半透明: 話していない人は、名前も含めて半透明になる
+  await page.read(`${silent('半透明')}.scrollIntoView({ block: 'center' })`);
+  await click(await center(silent('半透明')));
+  await until(async () => (await page.read(`getComputedStyle(${PREVIEW_ROW('りんご')}).opacity`)) === '0.4', '半透明になる');
+  await page.read(`${silent('最新の発話者のみ')}.scrollIntoView({ block: 'center' })`);
+  await click(await center(silent('最新の発話者のみ')));
+  await until(() => page.read(`${PREVIEW}.contentDocument.body.classList.contains('vo_silent_latest')`), '最新の発話者のみになる');
+  await page.read(`scrollTo(0, 0)`);
+  await click(await center(`document.querySelector('#tab-people')`));
+
+  await shows([], '誰も話していなければ何も出ない');
+  await choose('りんご', '話している');
+  await shows(['りんご'], 'りんごが話す');
+  await choose('みかん', '話している');
+  await shows(['みかん'], 'みかんが割り込むと、みかんだけになる');
+  await choose('みかん', '話していない');
+  await shows(['りんご'], 'みかんが話し終えると、まだ話しているりんごに戻る');
+  await choose('りんご', '話していない');
+  await shows([], 'りんごも話し終えると何も出ない');
+
+  for (const name of everyone) await choose(name, '固定しない');
+  await click(await center(`document.querySelector('#tab-design')`));
+  await page.read(`${silent('そのまま')}.scrollIntoView({ block: 'center' })`);
+  await click(await center(silent('そのまま')));
+  await until(() => page.read(`${PREVIEW}.contentDocument.body.classList.contains('vo_silent_show')`), 'そのままに戻す');
+  await page.read(`scrollTo(0, 0)`);
+  await click(await center(mode('標準')));
+  await click(await center(`document.querySelector('#tab-people')`));
+});
+
 test('ページで例外が起きていない', { skip }, () => {
   assert.deepEqual(page.errors, []);
 });

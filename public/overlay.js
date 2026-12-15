@@ -360,13 +360,28 @@ function applyLook(look) {
   for (const [key, value] of Object.entries(variables)) document.body.style.setProperty(`--vo-${key}`, value);
 }
 
+// 話し始めた順番。「最新の発話者のみ」で、話している人のうち最後に話し始めた1人を選ぶのに使う。
+// その人が話し終えると、まだ話している人のうち次に新しい人に戻る
+const speakOrder = new Map(); // id → 話し始めた順の番号
+let speakCount = 0;
+function latestSpeaker(members) {
+  const ids = new Set(members.filter((member) => member.speaking).map((member) => member.id));
+  for (const id of speakOrder.keys()) if (!ids.has(id)) speakOrder.delete(id);
+  for (const id of ids) if (!speakOrder.has(id)) speakOrder.set(id, ++speakCount);
+  let latest = null;
+  for (const [id, order] of speakOrder) if (latest === null || order > speakOrder.get(latest)) latest = id;
+  return latest;
+}
+
 function render({ members, look }) {
   applyLook(look);
   zoomLook = look;
   if (look?.motion === 'zoom' && !zoomFrame) zoomFrame = requestAnimationFrame(zoomStep);
   const speakingOnly = options.limit_speaking || look?.silent === 'hide';
+  const latest = latestSpeaker(members);
   const shown = members
     .filter((member) => (!speakingOnly || member.speaking) && (!only || member.id === only))
+    .filter((member) => look?.silent !== 'latest' || member.id === latest)
     .sort((a, b) => {
       // 順番を決めた人が先。ほかの人は StreamKit と同じ並べ方
       if (a.order !== b.order) return (a.order ?? Infinity) - (b.order ?? Infinity);

@@ -602,7 +602,7 @@ const LOOK_GROUPS = {
       read: (look) => (look.lipSync ? 'lipSync' : look.imageFade ? 'fade' : 'cut'),
       write: (value) => ({ lipSync: value === 'lipSync', imageFade: value === 'fade' }),
     }], undefined, '発話中の画像を設定したユーザーに使われます。'],
-    ['ほかの人', [{ key: 'silent', choices: { show: 'そのまま', dim: '暗くする', hide: '非表示' } }]],
+    ['話していない人', [{ key: 'silent', choices: { show: 'そのまま', dim: '暗くする', translucent: '半透明', hide: '非表示', latest: '最新の発話者のみ' } }], undefined, '「最新の発話者のみ」は、話している人のうち、最後に話し始めた1人だけを表示します。'],
   ],
   'ミュート・入退室': [
     ['ミュートの表示', [{ key: 'muteIcon', toggle: true }]],

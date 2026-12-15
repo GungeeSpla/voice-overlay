@@ -358,6 +358,9 @@ test('人ごとの名前・画像・順番を変えられる', async (t) => {
   assert.equal(await post('/api/look', { namePlace: 'around' }), 204);
   assert.equal(await post('/api/look', { nameInnerScale: 300 }), 400);
   assert.equal(await post('/api/look', { nameInnerScale: 150 }), 204);
+  assert.equal(await post('/api/look', { silent: 'first' }), 400);
+  assert.equal(await post('/api/look', { silent: 'latest' }), 204);
+  assert.equal(await post('/api/look', { silent: 'translucent' }), 204);
   await post('/api/look', { enabled: true, shape: 'standing', size: 400 });
   await until(() => overlay.data.look?.size === 400);
   assert.equal(overlay.data.look.direction, 'column');
