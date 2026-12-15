@@ -62,47 +62,25 @@ function avatarUrl({ id, avatar, discriminator }) {
     : `https://cdn.discordapp.com/embed/avatars/${Number(discriminator) % 5}.png`;
 }
 
-// ズーム: 話している間、拡大率の目標をばらばらに選び直し、ばねのように行き過ぎながら追いかける
-// 目標は大きい・小さいを交互にして、めりはりを付ける。拡大率は100%から140%で、100%を下回らない
-// 目標を変える間隔は「動きの速さ」の6分の1前後 (初期値の0.6秒なら100ミリ秒前後)
-// 画面に出す拡大率は、コマ落としのように「動きの速さ」の12分の1 (初期値で50ミリ秒) ごとにしか更新しない。
-// 滑らかに見せず、ガクガクと飛ぶように見せるため
+// ズーム: 話している間、一定の間隔で拡大率を100%から140%の間でばらばらに選び直す。間はつながず、飛ぶように切り替える
+// 間隔は「動きの速さ」の18分の1 (初期値の0.6秒なら約33ミリ秒、1秒に30回)。話し終えたらすぐ100%に戻す
 let zoomLook = null;
 let zoomFrame = null;
-const zoomStates = new WeakMap();
+const zoomNext = new WeakMap();
 function zoomStep(now) {
   zoomFrame = null;
   if (zoomLook?.motion !== 'zoom') return;
-  // 話し終えた人も、100%に戻りきるまで動かす
   for (const img of document.querySelectorAll('.Voice_avatar__htiqH')) {
-    const moving = img.parentNode.classList.contains('vo_moving');
-    let z = zoomStates.get(img);
-    if (!z) zoomStates.set(img, z = { value: 0, velocity: 0, target: 0, next: 0, last: now, shown: 0, hold: 0 });
-    if (!moving) {
-      z.target = 0;
-      z.next = 0;
-      if (z.value === 0 && z.shown === 0) {
-        z.last = now;
-        continue;
+    if (!img.parentNode.classList.contains('vo_moving')) {
+      if (zoomNext.has(img)) {
+        zoomNext.delete(img);
+        img.style.setProperty('--vo-zoom', '0');
       }
-    } else if (now >= z.next) {
-      z.target = z.target > 0.15 ? Math.random() * 0.08 : 0.2 + Math.random() * 0.2;
-      z.next = now + ((zoomLook.speed * 1000) / 6) * (0.6 + Math.random() * 0.8);
+      continue;
     }
-    const dt = Math.min(now - z.last, 50) / 1000;
-    z.last = now;
-    // 強めのばねと弱めの減衰で、少し行き過ぎてから落ち着く
-    z.velocity += (900 * (z.target - z.value) - 28 * z.velocity) * dt;
-    z.value = Math.min(0.5, Math.max(0, z.value + z.velocity * dt));
-    if ((z.value === 0 && z.velocity < 0) || (z.target === 0 && z.value < 0.002 && Math.abs(z.velocity) < 0.05)) {
-      z.value = 0;
-      z.velocity = 0;
-    }
-    if (now >= z.hold || (z.value === 0 && z.target === 0)) {
-      z.shown = z.value;
-      z.hold = now + (zoomLook.speed * 1000) / 12;
-      img.style.setProperty('--vo-zoom', z.shown.toFixed(4));
-    }
+    if (now < (zoomNext.get(img) ?? 0)) continue;
+    zoomNext.set(img, now + (zoomLook.speed * 1000) / 18);
+    img.style.setProperty('--vo-zoom', (Math.random() * 0.4).toFixed(3));
   }
   zoomFrame = requestAnimationFrame(zoomStep);
 }
@@ -184,8 +162,9 @@ function updateNameRing(row, member, look) {
   const size = look.size * look.scale;
   const fontSize = look.nameSize * look.scale;
   const center = size / 2;
-  // 文字の帯の中心が通る円。帯の外側がちょうど枠に収まる
-  const radius = Math.max(size / 4, center - fontSize * 0.8);
+  // 帯の外側を枠にぴったり合わせる。radius は帯の中心 (文字の中心) が通る円
+  const thickness = Math.min(size * 0.3, fontSize * 1.9);
+  const radius = center - thickness / 2;
   const id = `vo_ring_${member.id}`;
   const svg = document.createElementNS(SVG, 'svg');
   svg.setAttribute('class', 'vo_name_ring');
@@ -197,7 +176,7 @@ function updateNameRing(row, member, look) {
   guide.setAttribute('fill', 'none');
   const back = document.createElementNS(SVG, 'path');
   back.setAttribute('class', 'vo_ring_back');
-  back.setAttribute('stroke-width', fontSize * 1.5);
+  back.setAttribute('stroke-width', thickness);
   back.setAttribute('stroke-linecap', look.nameStyle === 'capsule' ? 'round' : 'butt');
   if (look.nameStyle === 'outline' || look.nameStyle === 'text') back.setAttribute('display', 'none');
   const text = document.createElementNS(SVG, 'text');
@@ -212,24 +191,27 @@ function updateNameRing(row, member, look) {
   text.append(path);
   svg.append(guide, back, text);
   row.ring = svg;
-  row.ringSize = { center, radius, fontSize };
+  row.ringSize = { center, radius, fontSize, thickness };
   row.img.after(svg);
   layoutRing(row);
 }
 
-/** 文字の長さに合わせて背景の帯を描く。長すぎる名前は、下半分に収まるように小さくする */
+/** 帯は名前の長さによらず、下側の150度に描く。帯の端は中心に向かって切る。長すぎる名前は、帯に収まるように小さくする */
+const RING_ANGLE = (150 / 180) * Math.PI;
 function layoutRing(row) {
   const { center, radius, fontSize } = row.ringSize;
   const path = row.ring.querySelector('textPath');
   const text = row.ring.querySelector('text');
   text.setAttribute('font-size', fontSize);
-  const max = Math.PI * radius * 0.85;
+  const max = RING_ANGLE * radius * 0.85;
   let length = text.getComputedTextLength();
   if (length > max) {
     text.setAttribute('font-size', (fontSize * max) / length); // 字の形を崩さないように、詰めずに小さくする
     length = max;
   }
-  const angle = Math.min(Math.PI, (length + fontSize) / radius);
+  const angle = row.ring.querySelector('.vo_ring_back').getAttribute('stroke-linecap') === 'round'
+    ? RING_ANGLE - row.ringSize.thickness / radius // 丸い端の分だけ短くして、全体を150度に収める
+    : RING_ANGLE;
   const point = (a) => `${center + radius * Math.cos(a)} ${center + radius * Math.sin(a)}`;
   row.ring.querySelector('.vo_ring_back').setAttribute('d',
     `M ${point(Math.PI / 2 + angle / 2)} A ${radius} ${radius} 0 0 0 ${point(Math.PI / 2 - angle / 2)}`);
