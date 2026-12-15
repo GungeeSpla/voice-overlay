@@ -11,6 +11,7 @@ const PAGES = {
   '/settings': ['settings.html', HTML],
   '/settings.js': ['settings.js', 'text/javascript; charset=utf-8'],
   '/icons.js': ['icons.js', 'text/javascript; charset=utf-8'],
+  '/icon.png': ['tray.png', 'image/png'], // 設定画面のタブと見出しのアイコン
 };
 
 /**
@@ -74,7 +75,7 @@ export function createServer({ streams, actions, readFont, readImage, saveImage 
         'Cache-Control': 'no-store',
         'X-Frame-Options': 'SAMEORIGIN',
       });
-      res.end(readAsset(file));
+      res.end(readAsset(file, type.startsWith('image/') ? null : 'utf8'));
     } else if (pathname.startsWith('/images/')) {
       const image = readImage(pathname.slice('/images/'.length));
       if (!image) return res.writeHead(404).end();

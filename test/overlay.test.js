@@ -260,6 +260,7 @@ test('StreamKit と同じ材料をページに渡す', async (t) => {
     { id: ID(1), name: 'いぬ', images: null, order: null, avatar: null, discriminator: '0', owner: false, speaking: false, mute: true, deaf: false, self_mute: false, self_deaf: true },
   ]);
   assert.equal(await request('GET', '/?text_size=20&hide_names=true'), 200);
+  assert.equal(await request('GET', '/icon.png'), 200);
 });
 
 test('フォントは StreamKit から一度だけ取得し、取れなくても止まらない', async (t) => {

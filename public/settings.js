@@ -18,13 +18,15 @@ function element(tag, { text, className, ...props } = {}, ...children) {
 }
 
 async function copyText(button, text) {
+  if (button.classList.contains('copied')) return; // 表示を戻す前に押されても、元の文字を失わない
   const before = [...button.childNodes];
   await navigator.clipboard.writeText(text);
+  // 押せない見た目 (disabled) にすると失敗したように見えるので、成功の色にする
   button.replaceChildren(icon('check'), 'コピーしました');
-  button.disabled = true;
+  button.classList.add('copied');
   setTimeout(() => {
     button.replaceChildren(...before);
-    button.disabled = false;
+    button.classList.remove('copied');
   }, 1500);
 }
 
@@ -87,7 +89,8 @@ const needsClientId = () => !state.clientId && !state.hasBuiltinClientId;
 const userAvatar = (user) => (user ? [element('img', { className: 'avatar', src: avatarUrl(user), alt: '' })] : []);
 
 function renderConnections() {
-  $('chips').replaceChildren(...state.connections.map(({ user, status, channel }) => element('span', { className: 'chip' },
+  // 押すと、その他タブの接続の欄を開く
+  $('chips').replaceChildren(...state.connections.map(({ user, status, channel }) => element('button', { className: 'chip', title: 'Discordとの接続', onclick: () => selectTab('other') },
     ...userAvatar(user),
     element('span', { className: `dot ${status}`, role: 'img', ariaLabel: STATUS[status] }),
     element('strong', { text: user?.name ?? 'Discord' }),
@@ -810,6 +813,7 @@ $('filter').oninput = renderServers;
 $('url').value = `${location.origin}/`;
 $('url').onfocus = () => $('url').select();
 $('github').append(icon('external-link'));
+$('obsGuide').append(icon('external-link'));
 $('copy').append(icon('copy'), 'コピー');
 $('copy').onclick = () => copyText($('copy'), $('url').value);
 $('reconnect').append(icon('refresh-cw'), '再接続');
