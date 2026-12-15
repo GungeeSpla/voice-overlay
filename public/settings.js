@@ -46,7 +46,11 @@ function radioGroup(root, { name, choices, className = '', content = (value, tex
 
 // マウスで操作している間は、フォーカスの枠を出さない (CSS の .pointer)
 document.addEventListener('pointerdown', () => document.documentElement.classList.add('pointer'), true);
-document.addEventListener('keydown', () => document.documentElement.classList.remove('pointer'), true);
+// 画面の撮影 (Win+Shift+S) などで枠が出ないよう、フォーカスを動かすキーだけを数える
+const MOVE_KEYS = new Set(['Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End', ' ', 'Enter']);
+document.addEventListener('keydown', (e) => {
+  if (MOVE_KEYS.has(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey) document.documentElement.classList.remove('pointer');
+}, true);
 
 // ---- タブ ----
 
@@ -711,7 +715,7 @@ for (const [groupTitle, rows] of Object.entries(LOOK_GROUPS)) {
 
 const updateLookMode = radioGroup($('lookMode'), {
   name: 'lookMode',
-  choices: { off: 'StreamKit Overlayと同じ', on: 'カスタマイズ' },
+  choices: { off: '標準', on: 'カスタマイズ' }, // 標準は StreamKit Overlay と同じ見た目
   onSelect: (value) => editLook({ enabled: value === 'on' }),
 });
 

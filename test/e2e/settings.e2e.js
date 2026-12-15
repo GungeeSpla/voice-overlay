@@ -330,7 +330,7 @@ test('大きくてプレビューに収まらないときは、縮小した倍�
   await key('a', 'KeyA', 65, 2);
   await page.send('Input.insertText', { text: '56' });
   await key('Tab', 'Tab', 9); // 欄から離れると確定する
-  await click(await center(mode('StreamKit Overlayと同じ')));
+  await click(await center(mode('標準')));
   await until(async () => (await zoom()) === null, '倍率が消える');
   await click(await center(`document.querySelector('#tab-people')`));
 });
@@ -347,9 +347,21 @@ test('プリセットを選ぶと、プレビューに反映される', { skip }
   assert.equal(await page.read(`document.querySelector('#undoLook').hidden`), false);
   await click(await center(`[...document.querySelectorAll('button')].find((b) => b.textContent.includes('取り消す'))`));
   await until(() => page.read(`!${PREVIEW}.contentDocument.body.classList.contains('vo_direction_row')`), '取り消す');
-  await click(await center(mode('StreamKit Overlayと同じ')));
-  await until(() => page.read(`document.querySelector('#lookFields').hidden`), 'StreamKit と同じに戻す');
+  await click(await center(mode('標準')));
+  await until(() => page.read(`document.querySelector('#lookFields').hidden`), '標準に戻す');
   await click(await center(`document.querySelector('#tab-people')`));
+});
+
+test('マウスで選んだ後は、撮影のキーを押してもフォーカスの枠を出さない', { skip }, async () => {
+  const label = `[...document.querySelectorAll('#previewSource label')].find((l) => l.textContent === 'デモ')`;
+  const outline = () => page.read(`getComputedStyle(${label}).outlineStyle`);
+  await click(await center(label));
+  assert.equal(await outline(), 'none');
+  await key('s', 'KeyS', 83, 4 | 8); // Win+Shift+S
+  assert.equal(await outline(), 'none');
+  await key('ArrowRight', 'ArrowRight', 39); // キーボードで動かしたら、移った先に出す
+  assert.notEqual(await page.read(`getComputedStyle(document.querySelector('#previewSource label:has(:focus)')).outlineStyle`), 'none');
+  await click(await center(label)); // デモに戻す
 });
 
 test('ページで例外が起きていない', { skip }, () => {
