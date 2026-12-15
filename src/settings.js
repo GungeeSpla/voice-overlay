@@ -31,6 +31,7 @@ const PERSON_VALIDATORS = {
   idle: isImage, // 空なら Discord のアイコン
   speaking: isImage, // 空なら idle と同じ
   muted: isImage,
+  speakFor: (v) => v === '' || isId(v), // 読み上げ bot などが話している間、このユーザー ID の人を話していることにする
 };
 
 const accepts = (validators, patch) =>

@@ -33,6 +33,8 @@ function overlayMembers(sessions, settings) {
   if (!candidates.length) return [];
   const latest = candidates.reduce((a, b) => (b.joinedAt > a.joinedAt ? b : a));
   const active = candidates.find((session) => session.channel.id === latest.channel.id);
+  // 連動先の人は、ミュートしていても話していることにする
+  const voiced = new Set([...active.speaking].map((id) => settings.people[id]?.speakFor).filter(Boolean));
   return [...active.members.values()]
     .filter((state) => !settings.people[state.user.id]?.hidden)
     .map(({ nick, user, voice_state: voice }) => ({
@@ -43,10 +45,10 @@ function overlayMembers(sessions, settings) {
       avatar: user.avatar,
       discriminator: user.discriminator,
       owner: user.id === active.user.id,
-      speaking: active.speaking.has(user.id),
-      mute: voice.mute,
+      speaking: active.speaking.has(user.id) || voiced.has(user.id),
+      mute: voice.mute && !voiced.has(user.id),
       deaf: voice.deaf,
-      self_mute: voice.self_mute,
+      self_mute: voice.self_mute && !voiced.has(user.id),
       self_deaf: voice.self_deaf,
     }));
 }
@@ -85,8 +87,8 @@ export function settingsState(sessions, settings) {
       .map((server) => ({ ...server, allowed: settings.allowedServers.includes(server.id) })),
     people: [...people]
       .map(([id, person]) => {
-        const { hidden = false, name = '', idle = '', speaking = '', muted = '' } = settings.people[id] ?? {};
-        return { id, ...person, hidden, name, idle, speaking, muted, order: orderOf(settings, id) };
+        const { hidden = false, name = '', idle = '', speaking = '', muted = '', speakFor = '' } = settings.people[id] ?? {};
+        return { id, ...person, hidden, name, idle, speaking, muted, speakFor, order: orderOf(settings, id) };
       })
       // 順番を決めた人、通話にいる人、そのほかの順。どちらも決めていなければ差が NaN になり、次の条件へ進む
       .sort((a, b) =>

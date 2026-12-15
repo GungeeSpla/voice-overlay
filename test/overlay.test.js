@@ -424,3 +424,38 @@ test('新しい版に入れ替え、失敗したら今の版に戻す', async (t
     calls: ['通知 1.10.0', '起動 --background --updated'], exe: '今の版', status: 'error', left: [],
   });
 });
+
+test('読み上げ bot が話している間、連動先の人を話していることにする', async (t) => {
+  const listener = person(ID(2), '聞き専');
+  listener.voice_state.self_mute = true;
+  const { app, fakes: [discord], overlay, settings, post } = await setup(t, {
+    settings: { showAllServers: true },
+    discords: [{
+      user: { id: ID(51), username: 'me' },
+      channels: { a: { name: 'a', guild_id: null, voice_states: [person(ID(1), 'いぬ'), listener, person(ID(3), '読み上げ')] } },
+    }],
+  });
+  discord.selected = 'a';
+  await discord.listen();
+  app.start();
+  await until(() => overlay.data?.members.length === 3);
+  const state = (n) => {
+    const { speaking, self_mute: muted } = overlay.data.members.find((m) => m.id === ID(n));
+    return { speaking, muted };
+  };
+  await until(() => discord.subscriptions.has('SPEAKING_START:a'));
+
+  discord.emit('SPEAKING_START', { user_id: ID(3) });
+  await until(() => state(3).speaking);
+  assert.deepEqual(state(2), { speaking: false, muted: true }); // 選ぶまでは連動しない
+
+  assert.equal(await post('/api/person', { id: ID(3), label: '読み上げ', patch: { speakFor: 'x' } }), 400);
+  assert.equal(await post('/api/person', { id: ID(3), label: '読み上げ', patch: { speakFor: ID(2) } }), 204);
+  await until(() => state(2).speaking);
+  assert.deepEqual([state(2), state(3).speaking], [{ speaking: true, muted: false }, true]); // bot を隠すかは目のアイコンで決める
+  assert.equal(settings.data.people.find((p) => p.id === ID(3)).speakFor, ID(2));
+
+  discord.emit('SPEAKING_STOP', { user_id: ID(3) });
+  await until(() => !state(2).speaking);
+  assert.deepEqual(state(2), { speaking: false, muted: true });
+});

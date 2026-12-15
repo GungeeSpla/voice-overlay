@@ -249,6 +249,7 @@ function createEditor(id) {
   const left = element('button', { className: 'button', ariaLabel: '前へ', onclick: () => move(person.order - 1) }, icon('chevron-left'));
   const right = element('button', { className: 'button', ariaLabel: '後ろへ', onclick: () => move(person.order + 1) }, icon('chevron-right'));
   const unpin = element('button', { className: 'button', text: '固定を解除', onclick: () => move(null) });
+  const speakFor = element('select', { ariaLabel: '発話の連動', onchange: () => editPerson(person, { speakFor: speakFor.value }) });
   const copy = element('button', {
     className: 'button',
     onclick: () => copyText(copy, `${location.origin}/?only=${id}`),
@@ -260,6 +261,8 @@ function createEditor(id) {
       element('span', { text: '表示名' }), name,
       element('span', { text: '画像' }), element('div', { className: 'slots' }, ...slots.map((s) => s.root)),
       element('span', { text: '並び順' }), element('div', { className: 'row' }, pin, left, right, unpin),
+      element('span', { text: '発話の連動' }), element('div', {},
+        speakFor, element('p', { className: 'sub hint', text: 'このユーザーが話している間、選んだユーザーを発話中として表示します。読み上げbotに使います。' })),
       element('span', { text: '個別表示' }), element('div', {}, copy)));
 
   return { id, root, update(next) {
@@ -271,6 +274,15 @@ function createEditor(id) {
     const pinned = person.order !== null;
     pin.hidden = pinned;
     for (const button of [left, right, unpin]) button.hidden = !pinned;
+    // 選べるのは自分以外の人。選んだ人が一覧から消えても、選択は残して見せる
+    const choices = [['', 'なし'], ...state.people.filter((p) => p.id !== id).map((p) => [p.id, p.name || p.label])];
+    if (person.speakFor && !choices.some(([value]) => value === person.speakFor)) choices.push([person.speakFor, '（不明なユーザー）']);
+    const key = JSON.stringify(choices);
+    if (speakFor.dataset.choices !== key) {
+      speakFor.dataset.choices = key;
+      speakFor.replaceChildren(...choices.map(([value, text]) => element('option', { value, text })));
+    }
+    if (document.activeElement !== speakFor) speakFor.value = person.speakFor;
     left.disabled = person.order === 0;
     right.disabled = person.order === pinnedCount() - 1;
   } };
