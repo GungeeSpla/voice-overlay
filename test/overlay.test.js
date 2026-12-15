@@ -480,6 +480,23 @@ test('読み上げ bot が話している間、連動先の人を話している
   assert.deepEqual(state(2), { speaking: false, muted: true });
 });
 
+test('ユーザーIDで追加した人は、何も設定しなくても残り、一覧から外せる', async () => {
+  const { Settings } = await import('../src/settings.js');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'voice-overlay-test-'));
+  const id = '123456789012345678';
+  const settings = new Settings(dir);
+  assert.equal(settings.updatePerson(id, 'ぶどう', { added: 'yes' }), false);
+  assert.ok(settings.updatePerson(id, 'ぶどう', { added: true }));
+  assert.ok(settings.movePerson(id, 'ぶどう', 0));
+  assert.deepEqual(new Settings(dir).values.people[id], { label: 'ぶどう', added: true });
+  assert.ok(settings.removePerson(id));
+  assert.equal(settings.removePerson('ぶどう'), false);
+  const reloaded = new Settings(dir);
+  assert.equal(reloaded.values.people[id], undefined);
+  assert.deepEqual(reloaded.values.order, []);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
 test('古い設定を読み替える: 名前の配置の side は並びに合わせて右か下に、silent の hide と latest は表示する人に', async () => {
   const { Settings } = await import('../src/settings.js');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'voice-overlay-test-'));

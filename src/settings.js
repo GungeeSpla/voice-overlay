@@ -32,6 +32,7 @@ const PERSON_VALIDATORS = {
   speaking: isImage, // 空なら idle と同じ
   muted: isImage,
   speakFor: (v) => v === '' || isId(v), // 読み上げ bot などが話している間、このユーザー ID の人を話していることにする
+  added: (v) => typeof v === 'boolean', // ユーザー ID で追加した人。何も設定していなくても、通話にいないときの一覧に残す
 };
 
 const accepts = (validators, patch) =>
@@ -84,6 +85,14 @@ export class Settings {
   updatePerson(id, label, patch) {
     if (!isId(id) || typeof label !== 'string' || !accepts(PERSON_VALIDATORS, patch)) return false;
     this.#savePeople({ ...this.values.people, [id]: { ...this.values.people[id], label, ...patch } }, this.values.order);
+    return true;
+  }
+
+  /** 人の設定をすべて消し、通話にいないときの一覧からも外す */
+  removePerson(id) {
+    if (!isId(id)) return false;
+    const { [id]: removed, ...people } = this.values.people;
+    this.#savePeople(people, this.values.order.filter((other) => other !== id));
     return true;
   }
 

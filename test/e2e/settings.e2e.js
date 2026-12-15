@@ -43,6 +43,7 @@ class Page {
   #id = 0;
   #waiting = new Map();
   errors = [];
+  dialogs = [];
 
   static async open(port) {
     const targets = await (await fetch(`http://127.0.0.1:${port}/json`)).json();
@@ -52,9 +53,15 @@ class Page {
     page.#ws.onmessage = (e) => {
       const message = JSON.parse(e.data);
       if (message.method === 'Runtime.exceptionThrown') page.errors.push(message.params.exceptionDetails.exception?.description);
+      // 確認の窓は、出た文を残して「OK」を押す
+      if (message.method === 'Page.javascriptDialogOpening') {
+        page.dialogs.push(message.params.message);
+        page.send('Page.handleJavaScriptDialog', { accept: true });
+      }
       page.#waiting.get(message.id)?.(message.result);
     };
     await page.send('Runtime.enable');
+    await page.send('Page.enable');
     return page;
   }
 
@@ -597,6 +604,35 @@ test('話していない人を半透明にでき、表示する人を「最新�
   await page.read(`scrollTo(0, 0)`);
   await click(await center(mode('標準')));
   await click(await center(`document.querySelector('#tab-people')`));
+});
+
+test('通話にいない人をユーザーIDで追加して設定でき、一覧から外せる', { skip }, async () => {
+  const NOT_IN_CALL = (name) => `[...document.querySelectorAll('#notInCall > .card')].find((c) => c.querySelector('.name').textContent === ${JSON.stringify(name)})`;
+  const error = () => page.read(`document.querySelector('#addPersonError').textContent`);
+  await page.read(`document.querySelector('#addPersonOpen').scrollIntoView({ block: 'center' })`);
+  await click(await center(`document.querySelector('#addPersonOpen')`));
+  await until(() => page.read(`document.activeElement === document.querySelector('#addPersonId')`), '追加の欄が開く');
+  await page.send('Input.insertText', { text: '12ab' });
+  await click(await center(`document.querySelector('#addPersonForm .primary')`));
+  assert.equal(await error(), 'ユーザーIDは数字のみで入力してください。');
+
+  await click(await center(`document.querySelector('#addPersonId')`));
+  await key('a', 'KeyA', 65, 2); // Ctrl+A
+  await page.send('Input.insertText', { text: '123456789012345678' });
+  await click(await center(`document.querySelector('#addPersonName')`));
+  await page.send('Input.insertText', { text: 'ぶどう' });
+  await click(await center(`document.querySelector('#addPersonForm .primary')`));
+  await until(() => page.read(`Boolean(${NOT_IN_CALL('ぶどう')})`), '設定済みのユーザーに出る');
+  await until(() => page.read(`document.querySelector('#notInCall .editor .editor-title')?.textContent.includes('ぶどう')`), '編集欄が開く');
+  assert.equal(await error(), '');
+  assert.equal(await page.read(`document.querySelector('#addPersonForm').hidden`), true);
+
+  await click(await center(NOT_IN_CALL('ぶどう')), 'right');
+  await until(menuItems, 'メニューが開く');
+  await click(await center(MENU_ITEM('一覧から外す')));
+  await until(() => page.read(`!${NOT_IN_CALL('ぶどう')}`), '一覧から外れる');
+  assert.match(page.dialogs.at(-1), /ぶどうの設定を消して、一覧から外しますか？/);
+  await page.read(`scrollTo(0, 0)`);
 });
 
 test('ページで例外が起きていない', { skip }, () => {

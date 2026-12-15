@@ -129,6 +129,10 @@
   .group-head { display: flex; justify-content: space-between; align-items: baseline; }
   .text-button { padding: 0; border: 0; background: none; color: var(--sub); font-size: 12px; }
   .text-button:hover { color: var(--text); }
+  #addPersonOpen { margin-top: 20px; }
+  #addPersonForm { margin-top: 20px; }
+  #addPersonId { width: 15em; }
+  #addPersonName { flex: 1; min-width: 8em; }
   .menu { position: fixed; z-index: 10; min-width: 160px; padding: 4px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); box-shadow: 0 4px 12px rgb(0 0 0 / .12); }
   .menu-title { padding: 6px 10px 4px; color: var(--sub); font-size: 12px; font-weight: 600; }
   .menu button { display: block; width: 100%; padding: 6px 10px; border: 0; border-radius: 6px; background: none; text-align: left; }
@@ -270,6 +274,14 @@
         <div class="cards" id="inCall"></div>
         <h3 class="group-title" id="notInCallTitle">設定済みのユーザー</h3>
         <div class="cards" id="notInCall"></div>
+        <button type="button" class="text-button" id="addPersonOpen">ユーザーIDで追加</button>
+        <form class="row" id="addPersonForm" hidden>
+          <input type="text" id="addPersonId" inputmode="numeric" maxlength="22" placeholder="ユーザーID" aria-label="ユーザーID" autocomplete="off">
+          <input type="text" id="addPersonName" maxlength="100" placeholder="名前" aria-label="名前" autocomplete="off">
+          <button class="button primary">追加</button>
+          <button type="button" class="button" id="addPersonCancel">キャンセル</button>
+        </form>
+        <p id="addPersonError" class="bad" role="alert"></p>
       </div>
 
       <div role="tabpanel" id="design" hidden>

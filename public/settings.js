@@ -303,6 +303,12 @@ function openMenu(id, x, y) {
     item('後ろへ移動', () => moveWithin(id, index + 1), index === last),
     item('最後へ移動', () => moveWithin(id, last), index === last),
   );
+  // 通話にいない人は、設定を消して一覧から外せる
+  if (!person.inCall) {
+    menu.append(element('hr'), item('一覧から外す', () => {
+      if (confirm(`${person.name || person.label}の設定を消して、一覧から外しますか？`)) post('/api/person/remove', { id });
+    }));
+  }
   // プレビューに出ている人だけ、発話の見せ方を選べる
   if (person.inCall && !person.hidden) {
     const current = previewSpeaking.get(id) ?? 'auto';
@@ -1007,6 +1013,43 @@ addEventListener('message', (e) => {
 });
 
 const events = new EventSource('/settings/events');
+// 通話にいない人も、ユーザー ID を入れて追加し、前もって設定できるようにする
+let addedId = null; // 追加して、一覧に出たら編集欄を開く人
+function closeAddPerson() {
+  $('addPersonForm').hidden = true;
+  $('addPersonOpen').hidden = false;
+  $('addPersonError').textContent = '';
+}
+$('addPersonOpen').onclick = () => {
+  $('addPersonForm').hidden = false;
+  $('addPersonOpen').hidden = true;
+  $('addPersonId').value = '';
+  $('addPersonName').value = '';
+  $('addPersonId').focus();
+};
+$('addPersonCancel').onclick = closeAddPerson;
+$('addPersonForm').onsubmit = async (e) => {
+  e.preventDefault();
+  const id = $('addPersonId').value.trim();
+  if (!/^\d{15,22}$/.test(id)) {
+    $('addPersonError').textContent = 'ユーザーIDは数字のみで入力してください。';
+    return;
+  }
+  closeAddPerson();
+  if (state.people.some((p) => p.id === id)) return openEditor(id); // もう一覧にいる人は、その人の編集欄を開く
+  addedId = id;
+  if (!await post('/api/person', { id, label: $('addPersonName').value.trim() || id, patch: { added: true } })) {
+    addedId = null;
+    $('addPersonError').textContent = '追加できませんでした。';
+  }
+};
+function openAdded() {
+  if (!addedId || !state.people.some((p) => p.id === addedId)) return;
+  const id = addedId;
+  addedId = null;
+  openEditor(id);
+}
+
 events.onmessage = (e) => {
   const next = JSON.parse(e.data);
   if (state && state.version !== next.version) return location.reload(); // 更新で画面も変わる
@@ -1017,6 +1060,7 @@ events.onmessage = (e) => {
   $('offline').hidden = true;
   renderConnections();
   renderPeople();
+  openAdded();
   renderLook();
   renderServers();
   if (document.activeElement !== $('clientId')) $('clientId').value = state.clientId;

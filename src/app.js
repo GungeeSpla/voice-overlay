@@ -77,6 +77,10 @@ export function createApp({
         if (!settings.updatePerson(id, label, patch)) return false;
         web.broadcast();
       },
+      '/api/person/remove': ({ id }) => {
+        if (!settings.removePerson(id)) return false;
+        web.broadcast();
+      },
       '/api/order': ({ id, label, position, people }) => {
         const done = people ? settings.reorderPeople(people) : settings.movePerson(id, label, position);
         if (!done) return false;
