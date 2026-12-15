@@ -342,6 +342,7 @@ function applyLook(look) {
     look.enterFade && 'vo_enter_fade',
     `vo_name_${look.names ? look.nameStyle : 'none'}`,
     look.names && `vo_place_${placeOf(look)}`,
+    (look.names ? placeOf(look) === 'below' || (placeOf(look) !== 'right' && look.direction === 'row') : look.direction === 'row') && 'vo_stack',
   ));
   const variables = {
     scale: look.scale,

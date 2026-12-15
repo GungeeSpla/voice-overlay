@@ -52,7 +52,8 @@ body { background-color: initial; font-family: var(--font-primary), sans-serif; 
 :where(.vo_look) .Voice_name__TALd9 { background: var(--vo-name-back); color: var(--vo-name-color); display: inline-block; font-size: var(--vo-name-size); padding: .2em .45em; }
 
 :where(.vo_direction_row) .Voice_voiceStates__a121W { flex-flow: row wrap; align-items: flex-end; }
-:where(.vo_direction_row) .Voice_voiceState__OCoZh { flex-direction: column; }
+/* 名前を下に置くとき (と、横並びで名前を重ねるとき) は、li の中を縦に積む */
+:where(.vo_stack) .Voice_voiceState__OCoZh { flex-direction: column; }
 
 /* 縦並びでは justify-content、横並びでは align-content が縦の位置になる */
 /* --vo-fit は設定画面の見本で縮めているときの倍率。縮めても画面の高さいっぱいを基準にする */
@@ -95,7 +96,7 @@ body { background-color: initial; font-family: var(--font-primary), sans-serif; 
 :where(.vo_shape_standing) { --vo-width: min(var(--vo-size), calc(120px * var(--vo-scale))); }
 :where(.vo_shape_standing .vo_has_image) { --vo-width: var(--vo-badge); }
 .vo_mute_icon { align-self: flex-end; background: #1e2124; border-radius: 50%; box-sizing: border-box; color: #f23f43; flex: none; height: var(--vo-badge); margin-left: calc(0px - var(--vo-inner-gap) - var(--vo-badge)); padding: calc(var(--vo-badge) * .18); width: var(--vo-badge); z-index: 1; }
-:where(.vo_direction_row) .vo_mute_icon { align-self: center; margin: calc(0px - var(--vo-inner-gap) - var(--vo-badge)) 0 0; transform: translateX(calc((var(--vo-width) - var(--vo-badge)) / 2)); }
+:where(.vo_stack) .vo_mute_icon { align-self: center; margin: calc(0px - var(--vo-inner-gap) - var(--vo-badge)) 0 0; transform: translateX(calc((var(--vo-width) - var(--vo-badge)) / 2)); }
 .vo_mute_icon svg { display: block; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 2.5; }
 
 :where(.vo_name_capsule) .Voice_name__TALd9 { border-radius: 999px; padding: .2em .8em; }

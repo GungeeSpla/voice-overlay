@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { DEFAULT_PORT } from './config.js';
 import { isImageName } from './images.js';
-import { DEFAULT_LOOK, LOOK_VALIDATORS } from './look.js';
+import { DEFAULT_LOOK, LOOK_VALIDATORS, migrateLook } from './look.js';
 
 const DEFAULTS = {
   port: DEFAULT_PORT,
@@ -43,7 +43,8 @@ export class Settings {
     this.file = path.join(dataDir, 'settings.json');
     const { hiddenUsers, ...saved } = fs.existsSync(this.file) ? JSON.parse(fs.readFileSync(this.file, 'utf8')) : {};
     this.values = { ...DEFAULTS, ...saved };
-    this.values.look = { ...DEFAULT_LOOK, ...saved.look };
+    this.values.look = migrateLook({ ...DEFAULT_LOOK, ...saved.look });
+    this.values.presets = this.values.presets.map((preset) => ({ ...preset, look: migrateLook(preset.look) }));
     // v0.2.0 までの「映さない人」を引き継ぐ
     for (const [id, label] of Object.entries(hiddenUsers ?? {})) {
       this.values.people = { [id]: { label, hidden: true }, ...this.values.people };

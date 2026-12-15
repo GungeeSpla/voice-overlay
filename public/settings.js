@@ -557,7 +557,8 @@ const FIGURES = {
   },
   // 名前の帯を主役にして、アイコンは薄く描く
   namePlace: {
-    side: `<circle cx="11" cy="20" r="8" opacity=".4"/><rect x="21" y="16.5" width="16" height="7" rx="2"/>`,
+    right: `<circle cx="11" cy="20" r="8" opacity=".4"/><rect x="21" y="16.5" width="16" height="7" rx="2"/>`,
+    below: `<circle cx="20" cy="14" r="8" opacity=".4"/><rect x="11" y="26" width="18" height="7" rx="2"/>`,
     inside: `<circle cx="20" cy="20" r="16" opacity=".4"/><rect x="9" y="24" width="22" height="7" rx="2"/>`,
     around: `<circle cx="20" cy="20" r="16" opacity=".4"/><path d="M6.14 28.0A16 16 0 0 0 33.86 28.0L29.09 25.25A10.5 10.5 0 0 1 10.91 25.25Z"/>`,
   },
@@ -572,6 +573,9 @@ function figure(key, value) {
 }
 
 // [見出し, 部品, 出す条件]。今の設定で意味のある項目だけを出す
+// 名前をアイコンに重ねているか
+const onIcon = (look) => look.namePlace === 'inside' || look.namePlace === 'around';
+
 const LOOK_GROUPS = {
   レイアウト: [
     ['並び', [{ key: 'direction', choices: { column: '縦並び', row: '横並び' }, small: true }]],
@@ -604,13 +608,13 @@ const LOOK_GROUPS = {
   ],
   名前: [
     ['名前の表示', [{ key: 'names', toggle: true }]],
-    ['配置', [{ key: 'namePlace', choices: { side: '横', inside: 'アイコンの中', around: 'アイコンに沿う' } }], (look) => look.names, '「アイコンに沿う」は、画像の形が丸のときだけ使えます。'],
+    ['配置', [{ key: 'namePlace', choices: { right: '横', below: '縦', inside: 'アイコンの中', around: 'アイコンに沿う' } }], (look) => look.names, '「アイコンに沿う」は、画像の形が丸のときだけ使えます。'],
     ['スタイル', [{ key: 'nameStyle', choices: { rounded: '角丸背景', capsule: 'カプセル型背景', outline: '縁取り', text: '文字のみ' } }], (look) => look.names],
     // アイコンに重ねるときは、帯ごと大きさを変えるので % で指定する
     ['文字', [
       { key: 'nameColor', color: true },
-      { key: 'nameSize', min: 8, max: 60, unit: 'px', when: (look) => look.namePlace === 'side' },
-      { key: 'nameInnerScale', min: 50, max: 200, step: 5, unit: '%', when: (look) => look.namePlace !== 'side' },
+      { key: 'nameSize', min: 8, max: 60, unit: 'px', when: (look) => !onIcon(look) },
+      { key: 'nameInnerScale', min: 50, max: 200, step: 5, unit: '%', when: onIcon },
     ], (look) => look.names],
     ['背景・縁取り', [{ key: 'nameBackColor', color: true }, { key: 'nameBackOpacity', min: 0, max: 100, unit: '%' }], (look) => look.names && look.nameStyle !== 'text'],
     ['位置（左右）', [{ key: 'nameX', min: -200, max: 200, unit: 'px' }], (look) => look.names && !(look.namePlace === 'around' && look.shape === 'circle')],
@@ -740,8 +744,8 @@ const updateLookMode = radioGroup($('lookMode'), {
 // 組み込みのプリセット。書いていない項目は初期値にする
 const PRESETS = {
   デフォルト: {},
-  横並び: { direction: 'row', shape: 'rounded', gap: 12, nameStyle: 'capsule' },
-  立ち絵: { direction: 'row', align: 'bottom', shape: 'standing', size: 300, outline: false, glow: true, motion: 'bounce', imageFade: true, enterFade: true },
+  横並び: { direction: 'row', shape: 'rounded', gap: 12, nameStyle: 'capsule', namePlace: 'below' },
+  立ち絵: { direction: 'row', align: 'bottom', shape: 'standing', size: 300, outline: false, glow: true, motion: 'bounce', imageFade: true, enterFade: true, namePlace: 'below' },
   発話者のみ: { size: 80, motion: 'bounce', silent: 'hide', enterFade: true },
   コンパクト: { size: 32, gap: 4, nameStyle: 'outline', nameSize: 12 },
 };

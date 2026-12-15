@@ -474,3 +474,16 @@ test('読み上げ bot が話している間、連動先の人を話している
   await until(() => !state(2).speaking);
   assert.deepEqual(state(2), { speaking: false, muted: true });
 });
+
+test('名前の配置の古い値 (side) は、並びに合わせて右か下に読み替える', async () => {
+  const { Settings } = await import('../src/settings.js');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'voice-overlay-test-'));
+  fs.writeFileSync(path.join(dir, 'settings.json'), JSON.stringify({
+    look: { enabled: true, direction: 'row', namePlace: 'side' },
+    presets: [{ name: '縦', look: { direction: 'column' } }, { name: '重ねる', look: { direction: 'row', namePlace: 'inside' } }],
+  }));
+  const settings = new Settings(dir);
+  assert.equal(settings.values.look.namePlace, 'below');
+  assert.deepEqual(settings.values.presets.map((preset) => preset.look.namePlace), ['right', 'inside']);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
