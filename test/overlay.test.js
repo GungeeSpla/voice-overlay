@@ -353,6 +353,7 @@ test('人ごとの名前・画像・順番を変えられる', async (t) => {
   assert.equal(await post('/api/look', { outlineColor: 'red;}' }), 400);
   assert.equal(await post('/api/look', { motion: 'spin' }), 400);
   assert.equal(await post('/api/look', { motion: 'zoom' }), 204);
+  assert.equal(await post('/api/look', { motion: 'zoomIn' }), 204);
   assert.equal(await post('/api/look', { namePlace: 'top' }), 400);
   assert.equal(await post('/api/look', { namePlace: 'around' }), 204);
   assert.equal(await post('/api/look', { nameInnerScale: 300 }), 400);

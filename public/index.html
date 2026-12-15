@@ -81,7 +81,11 @@ body { background-color: initial; font-family: var(--font-primary), sans-serif; 
 :where(.vo_motion_blink .vo_moving) .Voice_avatar__htiqH { animation: vo-blink var(--vo-speed) ease-in-out infinite; }
 :where(.vo_motion_bounce .vo_moving) .Voice_avatar__htiqH { animation: vo-bounce var(--vo-speed) ease-in-out infinite; }
 @keyframes vo-blink { 50% { opacity: .35; } }
-/* ズーム: 枠の大きさはそのままで、中の画像だけを100%以上に拡大する。はみ出した部分は枠で切れる。拡大率 --vo-zoom は overlay.js が切り替える */
+/* ズーム: 話している間、枠の大きさはそのままで中の画像だけを115%に拡大する。はみ出した部分は枠で切れる */
+@property --vo-zoom-in { syntax: '<number>'; inherits: false; initial-value: 0; }
+:where(.vo_motion_zoomIn) .Voice_avatar__htiqH { object-view-box: inset(calc(50% * var(--vo-zoom-in) / (1 + var(--vo-zoom-in)))); transition: --vo-zoom-in calc(var(--vo-speed) / 3) ease-out; }
+:where(.vo_motion_zoomIn .vo_moving) .Voice_avatar__htiqH { --vo-zoom-in: .15; }
+/* 乱ズーム: ズームと同じく中の画像だけを拡大する。拡大率 --vo-zoom は overlay.js が小刻みに切り替える */
 :where(.vo_motion_zoom) .Voice_avatar__htiqH { object-view-box: inset(calc(50% * var(--vo-zoom, 0) / (1 + var(--vo-zoom, 0)))); }
 @keyframes vo-bounce { 50% { transform: translateY(min(calc(-8px * var(--vo-scale)), calc(var(--vo-size) * -.06))); } }
 

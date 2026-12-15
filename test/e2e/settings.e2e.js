@@ -456,7 +456,7 @@ test('URLをコピーすると、URLが選択された状態になる', { skip }
   await click(await center(`document.querySelector('h1')`)); // 選択を外す
 });
 
-test('動きのズームは、話している間だけ枠の中で拡大率を切り替える', { skip }, async () => {
+test('乱ズームは、話している間だけ枠の中で拡大率を切り替え、ズームは少し拡大したままにする', { skip }, async () => {
   const mode = (text) => `[...document.querySelectorAll('#lookMode label')].find((l) => l.textContent === ${JSON.stringify(text)})`;
   const motion = (text) => `[...document.querySelectorAll('#lookFields label')].find((l) => l.textContent.trim() === ${JSON.stringify(text)})`;
   const img = `${PREVIEW_ROW('りんご')}.querySelector('img')`;
@@ -474,9 +474,9 @@ test('動きのズームは、話している間だけ枠の中で拡大率を�
   await click(await center(`document.querySelector('#tab-design')`));
   await click(await center(mode('カスタマイズ')));
   await until(() => page.read(`!document.querySelector('#lookFields').hidden`), 'カスタマイズの項目が出る');
-  await page.read(`${motion('ズーム')}.scrollIntoView({ block: 'center' })`);
-  await click(await center(motion('ズーム')));
-  await until(() => page.read(`${PREVIEW}.contentDocument.body.classList.contains('vo_motion_zoom')`), 'ズームになる');
+  await page.read(`${motion('乱ズーム')}.scrollIntoView({ block: 'center' })`);
+  await click(await center(motion('乱ズーム')));
+  await until(() => page.read(`${PREVIEW}.contentDocument.body.classList.contains('vo_motion_zoom')`), '乱ズームになる');
 
   await choose('話している');
   await until(async () => (await sample()).inset > 0, '拡大し始める');
@@ -489,6 +489,17 @@ test('動きのズームは、話している間だけ枠の中で拡大率を�
 
   await choose('話していない');
   await until(async () => (await sample()).inset === 0, '話し終えたら100%に戻る');
+
+  // ズーム: 話している間は115%のまま (切り取る幅は片側 50 * .15 / 1.15 = 約6.5%)、話し終えたら100%に戻る
+  await page.read(`${motion('ズーム')}.scrollIntoView({ block: 'center' })`);
+  await click(await center(motion('ズーム')));
+  await until(() => page.read(`${PREVIEW}.contentDocument.body.classList.contains('vo_motion_zoomIn')`), 'ズームになる');
+  await choose('話している');
+  await until(async () => Math.abs((await sample()).inset - 6.52) < 0.05, '115%に拡大する');
+  await sleep(500);
+  assert.ok(Math.abs((await sample()).inset - 6.52) < 0.05, '話している間は115%のまま');
+  await choose('話していない');
+  await until(async () => (await sample()).inset === 0, 'ズームも話し終えたら100%に戻る');
 
   await choose('固定しない');
   await page.read(`${motion('なし')}.scrollIntoView({ block: 'center' })`);

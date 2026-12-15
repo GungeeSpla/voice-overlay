@@ -62,7 +62,7 @@ function avatarUrl({ id, avatar, discriminator }) {
     : `https://cdn.discordapp.com/embed/avatars/${Number(discriminator) % 5}.png`;
 }
 
-// ズーム: 話している間、一定の間隔で拡大率を100%から140%の間でばらばらに選び直す。間はつながず、飛ぶように切り替える
+// 乱ズーム (motion: 'zoom'): 話している間、一定の間隔で拡大率を100%から140%の間でばらばらに選び直す。間はつながず、飛ぶように切り替える
 // 間隔は「動きの速さ」の18分の1 (初期値の0.6秒なら約33ミリ秒、1秒に30回)。話し終えたらすぐ100%に戻す
 let zoomLook = null;
 let zoomFrame = null;
@@ -295,8 +295,8 @@ function updateRow(row, member, look) {
     // ここから下は StreamKit にないクラス。画像を登録した人と、「見た目」の動きを使うときにだけ付ける
     member.images && 'vo_has_image',
     member.images?.speaking && 'vo_has_speaking_image',
-    // ズームは往復しないので、話し終わったらすぐ止める
-    hasMotion && (member.speaking || (look.motion !== 'zoom' && li.classList.contains('vo_moving'))) && 'vo_moving',
+    // ズームと乱ズームは往復しないので、話し終わったらすぐ止める
+    hasMotion && (member.speaking || (!look.motion.startsWith('zoom') && li.classList.contains('vo_moving'))) && 'vo_moving',
   ));
   setAttribute(li, 'data-userid', member.id);
   setAttribute(img, 'class', classes(
