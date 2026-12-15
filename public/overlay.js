@@ -304,7 +304,7 @@ function previewSpeaking(member) {
   if (mode) return mode === 'on';
   return member.speaking || (!showsReal(member) && talking.has(member.id));
 }
-// 通話中の人は、実際の通話に合わせられる。仮の参加者は、いつもランダム
+// 通話中の人は、実際の通話に合わせられる。仮の参加者は、いつもデモ (ランダム)
 const showsReal = (member) => speakingSource === 'real' && state.members.some((m) => m.id === member.id);
 function previewState({ members, look }) {
   const sample = (id, name) => ({ id, name, avatar: null, discriminator: id, images: null, order: null });

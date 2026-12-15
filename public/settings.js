@@ -96,12 +96,15 @@ function renderConnections() {
   $('connections').replaceChildren(...state.connections.map(({ user, status, channel }) => element('li', {},
     ...userAvatar(user),
     element('div', {},
-      element('div', { text: `${user?.name ?? 'Discord'}（${STATUS[status]}）` }),
+      element('div', {},
+        element('strong', { text: user?.name ?? 'Discord' }),
+        element('span', { className: 'status' }, element('span', { className: `dot ${status}` }), STATUS[status])),
       element('div', {
         className: 'sub',
         text: channel ? `${channel.serverName ?? ''} / ${channel.name}` : 'ボイスチャットに参加していません',
       })))));
   $('connectionSection').hidden = needsClientId();
+  $('other').classList.toggle('setup', needsClientId());
 
   $('notices').replaceChildren(...notices().map(([text, label, action]) => element('div', { className: 'notice', role: 'status' },
     icon('info'),
@@ -232,11 +235,12 @@ document.body.append(menu);
 
 let menuOpener = null;
 
-// プレビューでの発話の見せ方。全体はランダムか実際の通話に合わせるかを選び、ブラウザに覚えておく。
+// プレビューでの発話の見せ方。全体はデモ (ランダムに話す) か実際の通話かを選び、ブラウザに覚えておく。
 // 人ごとの固定は保存せず、この画面を開いている間だけ使う
 const previewSpeaking = new Map(); // id → 'on' | 'off'。ないときは全体の設定に従う
 $('previewSource').value = localStorage.getItem('previewSource') === 'real' ? 'real' : 'random';
-const speakingModes = () => ({ on: '話している', off: '話していない', auto: $('previewSource').value === 'real' ? '通話に合わせる' : 'ランダム' });
+// 固定しない人は、全体の設定 (デモか実際の通話) に従う
+const SPEAKING_MODES = { on: '話している', off: '話していない', auto: '固定しない' };
 function sendPreviewSpeaking() {
   $('preview').contentWindow.postMessage({ type: 'speaking', source: $('previewSource').value, modes: Object.fromEntries(previewSpeaking) }, location.origin);
 }
@@ -269,7 +273,7 @@ function openMenu(id, x, y) {
   if (person.inCall && !person.hidden) {
     const current = previewSpeaking.get(id) ?? 'auto';
     menu.append(element('hr'), element('div', { className: 'menu-title', text: 'プレビューでの発話' }),
-      ...Object.entries(speakingModes()).map(([mode, text]) => {
+      ...Object.entries(SPEAKING_MODES).map(([mode, text]) => {
         const button = element('button', { role: 'menuitemradio', onclick: () => {
           closeMenu(true);
           if (mode === 'auto') previewSpeaking.delete(id);
@@ -390,7 +394,9 @@ function createImageSlot(key, label, getPerson) {
 
 function createEditor(id) {
   let person;
-  const title = element('span');
+  const avatar = element('img', { className: 'avatar', alt: '' });
+  const titleText = element('span');
+  const title = element('span', { className: 'editor-title' }, avatar, titleText);
   const close = element('button', {
     ariaLabel: '閉じる',
     onclick: () => {
@@ -408,8 +414,8 @@ function createEditor(id) {
   const slots = Object.entries(IMAGE_SLOTS).map(([key, label]) => createImageSlot(key, label, () => person));
 
   const index = () => groupOf(person).indexOf(person);
-  const left = element('button', { className: 'button', ariaLabel: '前へ', onclick: () => moveWithin(id, index() - 1) }, icon('chevron-left'));
-  const right = element('button', { className: 'button', ariaLabel: '後ろへ', onclick: () => moveWithin(id, index() + 1) }, icon('chevron-right'));
+  const left = element('button', { className: 'button', onclick: () => moveWithin(id, index() - 1) }, icon('chevron-left'), '前へ');
+  const right = element('button', { className: 'button', onclick: () => moveWithin(id, index() + 1) }, '後ろへ', icon('chevron-right'));
   const speakFor = element('select', { ariaLabel: '発話の連動', onchange: () => editPerson(person, { speakFor: speakFor.value }) });
   const shown = element('input', { type: 'checkbox', onchange: () => editPerson(person, { hidden: !shown.checked }) });
   const speakHint = element('p', { className: 'sub hint' });
@@ -431,7 +437,9 @@ function createEditor(id) {
 
   return { id, root, update(next) {
     person = next;
-    title.textContent = person.label;
+    titleText.textContent = person.label;
+    const src = person.idle ? `/images/${person.idle}` : avatarUrl(person);
+    if (avatar.getAttribute('src') !== src) avatar.src = src;
     speakHint.textContent = `${person.label}が話している間、選んだユーザーが話しているように表示します。読み上げbotの声を、聞き専の人の声として見せたいときに使います。`;
     shown.checked = !person.hidden;
     name.placeholder = person.label;

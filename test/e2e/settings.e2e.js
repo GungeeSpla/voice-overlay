@@ -177,7 +177,7 @@ test('カードをドラッグして並べ替えられ、離したときに編�
 test('カードの右クリックでメニューが開き、移動できる', { skip }, async () => {
   await resetOrder();
   await click(await center(CARD('みかん')), 'right');
-  assert.deepEqual(await menuItems(), ['設定を開く', '表示しない', '先頭へ移動（無効）', '前へ移動（無効）', '後ろへ移動', '最後へ移動', '話している', '話していない', 'ランダム']);
+  assert.deepEqual(await menuItems(), ['設定を開く', '表示しない', '先頭へ移動（無効）', '前へ移動（無効）', '後ろへ移動', '最後へ移動', '話している', '話していない', '固定しない']);
   await click(await center(MENU_ITEM('最後へ移動')));
   await until(() => sameOrder(['りんご', '配信者', '配信者のサブPC', 'みかん']), '最後へ移動');
   assert.equal(await menuItems(), null);
@@ -254,7 +254,7 @@ test('プレビューの右クリックで、発話の見せ方を固定でき�
 
   await click(await center(`${PREVIEW_ROW('りんご')}.querySelector('img')`, true), 'right');
   await until(menuItems, 'メニューが開く');
-  assert.equal(await checked(), 'ランダム'); // 初めはランダム
+  assert.equal(await checked(), '固定しない'); // 初めは固定しない
   await key('Escape', 'Escape', 27);
 
   await choose('りんご', '話している');
@@ -268,10 +268,10 @@ test('プレビューの右クリックで、発話の見せ方を固定でき�
   await until(menuItems, 'メニューが開く');
   assert.equal(await checked(), '話している');
   await key('Escape', 'Escape', 27);
-  await choose('りんご', 'ランダム');
-  await choose('みかん', 'ランダム');
+  await choose('りんご', '固定しない');
+  await choose('みかん', '固定しない');
   await until(() => speaking('みかん'), 'みかんが本当の発話に戻る');
-  await until(async () => !(await speaking('りんご')), 'りんごがランダムに戻る', 15000);
+  await until(async () => !(await speaking('りんご')), 'りんごがデモの発話に戻る', 15000);
 });
 
 test('プレビューの発話を、実際の通話に合わせられる', { skip }, async () => {
@@ -283,13 +283,13 @@ test('プレビューの発話を、実際の通話に合わせられる', { ski
   await select('ArrowDown', 40);
   assert.equal(await page.read(`document.querySelector('#previewSource').value`), 'real');
   // 見本では、みかんだけが本当に話している。切り替えがプレビューに届くまで待つ
-  await until(async () => !(await speaking('りんご')) && !(await speaking('配信者')), 'ランダムの発話が止まる');
+  await until(async () => !(await speaking('りんご')) && !(await speaking('配信者')), 'デモの発話が止まる');
   for (const end = Date.now() + 2500; Date.now() < end; await sleep(100)) {
     assert.deepEqual([await speaking('みかん'), await speaking('りんご'), await speaking('配信者')], [true, false, false]);
   }
   await click(await center(`${PREVIEW_ROW('りんご')}.querySelector('img')`, true), 'right');
   await until(menuItems, 'メニューが開く');
-  assert.equal(await page.read(`document.querySelector('.menu [aria-checked=true]')?.textContent`), '通話に合わせる');
+  assert.equal(await page.read(`document.querySelector('.menu [aria-checked=true]')?.textContent`), '固定しない');
   await key('Escape', 'Escape', 27);
 
   // 設定画面を開き直しても覚えている
@@ -298,7 +298,7 @@ test('プレビューの発話を、実際の通話に合わせられる', { ski
   assert.equal(await page.read(`document.querySelector('#previewSource').value`), 'real');
   await select('ArrowUp', 38);
   assert.equal(await page.read(`document.querySelector('#previewSource').value`), 'random');
-  await until(() => speaking('りんご'), 'りんごがランダムに話す', 15000);
+  await until(() => speaking('りんご'), 'りんごがデモで話す', 15000);
 });
 
 test('プリセットを選ぶと、プレビューに反映される', { skip }, async () => {
