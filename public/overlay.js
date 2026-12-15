@@ -288,8 +288,10 @@ function update() {
 }
 
 // 設定画面の見本。通話中ならその参加者、そうでなければ仮の参加者を出し、ときどき話しているように見せる。
+// 設定画面で「実際の通話」を選ぶと、本当の発話とミュートだけを見せる。
 // 右クリックのメニューで、人ごとに「話している」「話していない」に固定できる
-const speakingModes = new Map(); // id → 'on' | 'off'。ないときはランダム
+let speakingSource = 'random'; // 'random' | 'real'
+const speakingModes = new Map(); // id → 'on' | 'off'。ないときは speakingSource に従う
 const talking = new Set(); // ランダムで話している人
 function talk(ids) {
   for (const id of ids) {
@@ -299,13 +301,17 @@ function talk(ids) {
 }
 function previewSpeaking(member) {
   const mode = speakingModes.get(member.id);
-  return mode ? mode === 'on' : member.speaking || talking.has(member.id);
+  if (mode) return mode === 'on';
+  return member.speaking || (!showsReal(member) && talking.has(member.id));
 }
+// 通話中の人は、実際の通話に合わせられる。仮の参加者は、いつもランダム
+const showsReal = (member) => speakingSource === 'real' && state.members.some((m) => m.id === member.id);
 function previewState({ members, look }) {
   const sample = (id, name) => ({ id, name, avatar: null, discriminator: id, images: null, order: null });
   const people = members.length ? members : [sample('1', 'ユーザー 1'), sample('2', 'ユーザー 2'), sample('3', 'ユーザー 3')];
   // ミュートの印は、誰もミュートしていなくても見え方が分かるように、最後の人に付ける
-  const showMute = look?.muteIcon && people.length > 1 && !people.some((m) => m.mute || m.self_mute || m.deaf || m.self_deaf);
+  const showMute = look?.muteIcon && people.length > 1 && !people.some((m) => m.mute || m.self_mute || m.deaf || m.self_deaf)
+    && !(members.length && speakingSource === 'real');
   return {
     look,
     members: people.map((member, i) => ({ ...member, ...(showMute && i === people.length - 1 && { self_mute: true }), speaking: previewSpeaking(member) })),
@@ -329,6 +335,7 @@ if (isPreview) {
   }, 400);
   addEventListener('message', (e) => {
     if (e.origin !== location.origin || e.source !== parent || e.data?.type !== 'speaking') return;
+    speakingSource = e.data.source === 'real' ? 'real' : 'random';
     speakingModes.clear();
     for (const [id, mode] of Object.entries(e.data.modes)) if (mode === 'on' || mode === 'off') speakingModes.set(id, mode);
     update();

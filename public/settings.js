@@ -228,13 +228,19 @@ document.body.append(menu);
 
 let menuOpener = null;
 
-// プレビューでの発話の見せ方。保存はせず、この画面を開いている間だけ使う
-const previewSpeaking = new Map(); // id → 'on' | 'off'。ないときはランダム
-const SPEAKING_MODES = { on: '話している', off: '話していない', random: 'ランダム' };
+// プレビューでの発話の見せ方。全体はランダムか実際の通話に合わせるかを選び、ブラウザに覚えておく。
+// 人ごとの固定は保存せず、この画面を開いている間だけ使う
+const previewSpeaking = new Map(); // id → 'on' | 'off'。ないときは全体の設定に従う
+$('previewSource').value = localStorage.getItem('previewSource') === 'real' ? 'real' : 'random';
+const speakingModes = () => ({ on: '話している', off: '話していない', auto: $('previewSource').value === 'real' ? '通話に合わせる' : 'ランダム' });
 function sendPreviewSpeaking() {
-  $('preview').contentWindow.postMessage({ type: 'speaking', modes: Object.fromEntries(previewSpeaking) }, location.origin);
+  $('preview').contentWindow.postMessage({ type: 'speaking', source: $('previewSource').value, modes: Object.fromEntries(previewSpeaking) }, location.origin);
 }
 $('preview').addEventListener('load', sendPreviewSpeaking); // 読み込み直したプレビューにも伝える
+$('previewSource').onchange = () => {
+  localStorage.setItem('previewSource', $('previewSource').value);
+  sendPreviewSpeaking();
+};
 
 function openMenu(id, x, y) {
   const person = state?.people.find((p) => p.id === id);
@@ -257,12 +263,12 @@ function openMenu(id, x, y) {
   );
   // プレビューに出ている人だけ、発話の見せ方を選べる
   if (person.inCall && !person.hidden) {
-    const current = previewSpeaking.get(id) ?? 'random';
+    const current = previewSpeaking.get(id) ?? 'auto';
     menu.append(element('hr'), element('div', { className: 'menu-title', text: 'プレビューでの発話' }),
-      ...Object.entries(SPEAKING_MODES).map(([mode, text]) => {
+      ...Object.entries(speakingModes()).map(([mode, text]) => {
         const button = element('button', { role: 'menuitemradio', onclick: () => {
           closeMenu(true);
-          if (mode === 'random') previewSpeaking.delete(id);
+          if (mode === 'auto') previewSpeaking.delete(id);
           else previewSpeaking.set(id, mode);
           sendPreviewSpeaking();
         } }, icon('check'), text);

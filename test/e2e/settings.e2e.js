@@ -274,6 +274,33 @@ test('プレビューの右クリックで、発話の見せ方を固定でき�
   await until(async () => !(await speaking('りんご')), 'りんごがランダムに戻る', 15000);
 });
 
+test('プレビューの発話を、実際の通話に合わせられる', { skip }, async () => {
+  const speaking = (name) => page.read(`${PREVIEW_ROW(name)}.classList.contains('wrapper_speaking')`);
+  const select = async (keyName, keyCode) => {
+    await page.read(`document.querySelector('#previewSource').focus()`);
+    await key(keyName, keyName, keyCode); // 閉じた選択欄は、矢印キーで値が変わる
+  };
+  await select('ArrowDown', 40);
+  assert.equal(await page.read(`document.querySelector('#previewSource').value`), 'real');
+  // 見本では、みかんだけが本当に話している。切り替えがプレビューに届くまで待つ
+  await until(async () => !(await speaking('りんご')) && !(await speaking('配信者')), 'ランダムの発話が止まる');
+  for (const end = Date.now() + 2500; Date.now() < end; await sleep(100)) {
+    assert.deepEqual([await speaking('みかん'), await speaking('りんご'), await speaking('配信者')], [true, false, false]);
+  }
+  await click(await center(`${PREVIEW_ROW('りんご')}.querySelector('img')`, true), 'right');
+  await until(menuItems, 'メニューが開く');
+  assert.equal(await page.read(`document.querySelector('.menu [aria-checked=true]')?.textContent`), '通話に合わせる');
+  await key('Escape', 'Escape', 27);
+
+  // 設定画面を開き直しても覚えている
+  await page.send('Page.reload');
+  await until(() => page.read(`document.querySelectorAll('#inCall > .card').length === 4`), '参加者の表示');
+  assert.equal(await page.read(`document.querySelector('#previewSource').value`), 'real');
+  await select('ArrowUp', 38);
+  assert.equal(await page.read(`document.querySelector('#previewSource').value`), 'random');
+  await until(() => speaking('りんご'), 'りんごがランダムに話す', 15000);
+});
+
 test('プリセットを選ぶと、プレビューに反映される', { skip }, async () => {
   const mode = (text) => `[...document.querySelectorAll('#lookMode label')].find((l) => l.textContent === ${JSON.stringify(text)})`;
   await click(await center(`document.querySelector('#tab-design')`));
