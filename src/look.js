@@ -7,6 +7,7 @@ export const DEFAULT_LOOK = {
   shape: 'circle', // circle | rounded | square | tall | standing (登録した画像を切り抜かない)
   size: 56,
   gap: 8,
+  scale: 1, // 全体の倍率。大きさ・間隔・文字・縁取りなどをまとめて変える
   outline: true, // 話している人の縁取り
   outlineColor: '#3ba53b',
   glow: false, // 話している人を outlineColor で光らせる
@@ -39,6 +40,7 @@ export const LOOK_VALIDATORS = {
   shape: oneOf('circle', 'rounded', 'square', 'tall', 'standing'),
   size: range(20, 1000),
   gap: range(0, 200),
+  scale: range(0.5, 3),
   outline: isBoolean,
   outlineColor: isColor,
   glow: isBoolean,

@@ -50,6 +50,7 @@ export function createApp({
         autostart: autostart && autostart.enabled,
         version,
         defaultLook: DEFAULT_LOOK,
+        presets: settings.values.presets,
         update: updater && updater.state,
       }),
     },
@@ -62,6 +63,11 @@ export function createApp({
       },
       '/api/look': (patch) => {
         if (!settings.updateLook(patch)) return false;
+        web.broadcast();
+      },
+      '/api/preset': ({ action, name }) => {
+        const done = action === 'save' ? settings.savePreset(name) : action === 'delete' && settings.deletePreset(name);
+        if (!done) return false;
         web.broadcast();
       },
       '/api/person': ({ id, label, patch }) => {

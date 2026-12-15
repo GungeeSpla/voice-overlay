@@ -110,7 +110,14 @@
   .tile svg { width: 40px; height: 40px; fill: currentColor; stroke: none; }
   .tile:has(:checked) svg { color: var(--accent); }
   #lookFields > .group-title { margin: 24px 0 16px; padding-top: 16px; border-top: 1px solid var(--line); font-size: 14px; color: var(--text); }
-  #resetLook { margin-left: auto; }
+  .preset { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; }
+  .preset button { padding: 6px 12px; border: 0; border-radius: 8px; background: none; }
+  .preset button:hover { background: var(--accent-soft); }
+  .preset[aria-current=true] { border-color: var(--accent-fill); background: var(--accent-soft); font-weight: 600; }
+  .preset .delete { display: grid; place-items: center; padding: 0 8px 0 0; color: var(--sub); }
+  .preset .delete .icon { width: 14px; height: 14px; }
+  #presetForm { margin-top: 8px; }
+  #undoLook { margin-left: auto; }
   .slider { display: flex; gap: 12px; align-items: center; flex: 1 1 180px; max-width: 360px; }
   .slider output { min-width: 56px; color: var(--sub); text-align: right; font-variant-numeric: tabular-nums; }
 
@@ -177,11 +184,16 @@
       </div>
 
       <div role="tabpanel" id="design" hidden>
-        <div class="row">
-          <div class="segment" id="lookMode" role="radiogroup" aria-label="デザイン"></div>
-          <button id="resetLook" class="button"></button>
+        <div class="segment" id="lookMode" role="radiogroup" aria-label="デザイン"></div>
+        <div id="lookFields">
+          <h3 class="group-title">プリセット</h3>
+          <div class="row" id="presets"></div>
+          <form class="row" id="presetForm" hidden>
+            <input type="text" id="presetName" maxlength="30" placeholder="プリセットの名前" aria-label="プリセットの名前" autocomplete="off">
+            <button class="button primary">保存</button>
+            <button type="button" class="button" id="presetCancel">キャンセル</button>
+          </form>
         </div>
-        <div id="lookFields"></div>
       </div>
 
       <div role="tabpanel" id="other" hidden>

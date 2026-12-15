@@ -12,6 +12,7 @@ const DEFAULTS = {
   people: {}, // ユーザー ID -> { label, hidden, name, idle, speaking, muted }。初期状態のままの人は持たない
   order: [], // 順番を決めた人のユーザー ID。この順で先頭に並ぶ
   look: DEFAULT_LOOK,
+  presets: [], // 保存したデザイン: [{ name, look }]
 };
 
 const isId = (value) => typeof value === 'string' && /^\d{15,22}$/.test(value);
@@ -58,6 +59,22 @@ export class Settings {
   updateLook(patch) {
     if (!accepts(LOOK_VALIDATORS, patch)) return false;
     this.#save({ look: { ...this.values.look, ...patch } });
+    return true;
+  }
+
+  /** 今のデザインを名前を付けて保存する。同じ名前なら上書きする */
+  savePreset(name) {
+    if (typeof name !== 'string' || !name.trim() || name.length > 30) return false;
+    const others = this.values.presets.filter((preset) => preset.name !== name.trim());
+    if (others.length >= 20) return false;
+    const { enabled, ...look } = this.values.look;
+    this.#save({ presets: [...others, { name: name.trim(), look }] });
+    return true;
+  }
+
+  deletePreset(name) {
+    if (!this.values.presets.some((preset) => preset.name === name)) return false;
+    this.#save({ presets: this.values.presets.filter((preset) => preset.name !== name) });
     return true;
   }
 

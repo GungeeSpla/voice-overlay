@@ -352,6 +352,7 @@ const LOOK_GROUPS = {
     ['画像の形', [{ key: 'shape', choices: { circle: '丸', rounded: '角丸四角', square: '四角', tall: '縦長', standing: '立ち絵' } }]],
     ['大きさ', [{ key: 'size', min: 20, max: 800, unit: 'px' }]],
     ['間隔', [{ key: 'gap', min: 0, max: 100, unit: 'px' }]],
+    ['全体の倍率', [{ key: 'scale', min: 0.5, max: 3, step: 0.1, unit: '倍' }]],
   ],
   発話中の表示: [
     ['動き', [{ key: 'motion', choices: { none: 'なし', blink: '点滅', bounce: 'ぴょこぴょこ' } }]],
@@ -459,28 +460,72 @@ const updateLookMode = radioGroup($('lookMode'), {
   onSelect: (value) => editLook({ enabled: value === 'on' }),
 });
 
-// 押し間違えても戻せるように、しばらくは「取り消す」にする
-let lookBeforeReset = null;
-let resetTimer = null;
-$('resetLook').onclick = () => {
-  const look = lookBeforeReset ?? { ...state.defaultLook, enabled: true };
-  lookBeforeReset = lookBeforeReset ? null : state.look;
-  clearTimeout(resetTimer);
-  if (lookBeforeReset) {
-    resetTimer = setTimeout(() => {
-      lookBeforeReset = null;
-      renderLook();
-    }, 10000);
+// 組み込みのプリセット。書いていない項目は初期値にする
+const PRESETS = {
+  デフォルト: {},
+  横並び: { direction: 'row', shape: 'rounded', gap: 12, nameStyle: 'capsule' },
+  立ち絵: { direction: 'row', align: 'bottom', shape: 'standing', size: 300, outline: false, glow: true, motion: 'bounce', imageFade: true, enterFade: true },
+  発話者のみ: { size: 80, motion: 'bounce', silent: 'hide', enterFade: true },
+  コンパクト: { size: 32, gap: 4, nameStyle: 'outline', nameSize: 12 },
+};
+
+const sameLook = (a, b) => Object.keys(state.defaultLook).every((key) => key === 'enabled' || a[key] === b[key]);
+
+// 押し間違えても戻せるように、適用してからしばらくは「取り消す」を出す
+let lookBeforePreset = null;
+let undoTimer = null;
+function applyPreset(look) {
+  lookBeforePreset = state.look;
+  clearTimeout(undoTimer);
+  undoTimer = setTimeout(() => {
+    lookBeforePreset = null;
+    renderLook();
+  }, 10000);
+  editLook({ ...look, enabled: true });
+}
+
+function presetButton(name, look, onDelete) {
+  const root = element('span', { className: 'preset' }, element('button', { type: 'button', text: name, onclick: () => applyPreset(look) }));
+  root.ariaCurrent = String(sameLook(state.look, look));
+  if (onDelete) root.append(element('button', { type: 'button', className: 'delete', ariaLabel: `${name}を削除`, onclick: onDelete }, icon('x')));
+  return root;
+}
+
+function renderPresets() {
+  if ($('presets').contains(document.activeElement)) return; // 押した直後に作り直すと、キーボードの位置が失われる
+  const builtIn = Object.entries(PRESETS).map(([name, preset]) =>
+    presetButton(name, { ...state.defaultLook, ...preset, scale: state.look.scale }));
+  const saved = state.presets.map(({ name, look }) => presetButton(name, { ...state.defaultLook, ...look }, () => {
+    post('/api/preset', { action: 'delete', name });
+  }));
+  const save = element('button', { type: 'button', className: 'button', onclick: () => {
+    $('presetForm').hidden = false;
+    $('presetName').focus();
+  } }, icon('plus'), '今のデザインを保存');
+  save.hidden = !$('presetForm').hidden;
+  const undo = element('button', { type: 'button', className: 'button', id: 'undoLook', onclick: () => {
+    editLook({ ...lookBeforePreset });
+    lookBeforePreset = null;
+    clearTimeout(undoTimer);
+  } }, icon('undo-2'), '取り消す');
+  undo.hidden = !lookBeforePreset;
+  $('presets').replaceChildren(...builtIn, ...saved, save, undo);
+}
+$('presets').onfocusout = () => setTimeout(renderPresets);
+$('presetForm').onsubmit = async (e) => {
+  e.preventDefault();
+  if (await post('/api/preset', { action: 'save', name: $('presetName').value })) {
+    $('presetName').value = '';
+    $('presetForm').hidden = true;
   }
-  editLook(look);
-  renderLook();
+};
+$('presetCancel').onclick = () => {
+  $('presetForm').hidden = true;
+  renderPresets();
 };
 
 function renderLook() {
-  const isDefault = Object.entries(state.defaultLook).every(([key, value]) => key === 'enabled' || state.look[key] === value);
-  $('resetLook').hidden = !state.look.enabled;
-  $('resetLook').disabled = isDefault && !lookBeforeReset;
-  $('resetLook').replaceChildren(icon('undo-2'), lookBeforeReset ? '取り消す' : 'デフォルトに戻す');
+  renderPresets();
   updateLookMode(state.look.enabled ? 'on' : 'off');
   $('lookFields').hidden = !state.look.enabled;
   for (const update of lookUpdates) update(state.look);

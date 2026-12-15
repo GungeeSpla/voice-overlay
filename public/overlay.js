@@ -199,15 +199,16 @@ function applyLook(look) {
     `vo_name_${look.names ? look.nameStyle : 'none'}`,
   ));
   const variables = {
-    size: `${look.size}px`,
-    gap: `${look.gap}px`,
+    scale: look.scale,
+    size: `${look.size * look.scale}px`,
+    gap: `${look.gap * look.scale}px`,
     outline: look.outlineColor,
     speed: `${look.speed}s`,
     'name-color': look.nameColor,
     'name-back': rgba(look.nameBackColor, look.nameBackOpacity / 100),
-    'name-size': `${look.nameSize}px`,
-    'name-x': `${look.nameX}px`,
-    'name-y': `${look.nameY}px`,
+    'name-size': `${look.nameSize * look.scale}px`,
+    'name-x': `${look.nameX * look.scale}px`,
+    'name-y': `${look.nameY * look.scale}px`,
   };
   for (const [key, value] of Object.entries(variables)) document.body.style.setProperty(`--vo-${key}`, value);
 }
@@ -299,8 +300,11 @@ function previewState({ members, look }) {
 function fitPreview() {
   const root = document.getElementById('root');
   root.style.zoom = 1;
+  root.style.setProperty('--vo-fit', 1);
   const { scrollHeight } = document.documentElement;
-  root.style.zoom = Math.min(1, innerHeight / scrollHeight);
+  const zoom = Math.min(1, innerHeight / scrollHeight);
+  root.style.zoom = zoom;
+  root.style.setProperty('--vo-fit', zoom);
 }
 if (isPreview) {
   list.addEventListener('load', fitPreview, true); // 画像の大きさは読み込むまで分からない
