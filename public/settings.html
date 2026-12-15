@@ -19,6 +19,7 @@
     --bad: light-dark(#b3261e, #ff9b92);
   }
   * { box-sizing: border-box; }
+  html { scrollbar-gutter: stable; } /* タブを切り替えてスクロールバーが出入りしても、横にずれない */
   body { margin: 0 auto; max-width: 1240px; padding: 20px 24px 48px; background: var(--base); color: var(--text); font: 14px/1.6 "Yu Gothic UI", "Noto Sans JP", sans-serif; }
   h1, h2, h3, p, ul { margin: 0; padding: 0; font-size: inherit; list-style: none; }
   button, input, label { font: inherit; color: inherit; }
@@ -183,6 +184,13 @@
   .preset .delete { display: grid; place-items: center; padding: 0 8px 0 0; color: var(--sub); }
   .preset .delete .icon { width: 14px; height: 14px; }
   #presetForm { margin-top: 8px; }
+  dialog { width: min(440px, calc(100vw - 32px)); padding: 20px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); color: var(--text); }
+  dialog::backdrop { background: rgb(0 0 0 / .45); }
+  dialog h2 { margin-bottom: 4px; font-size: 15px; font-weight: 700; }
+  #dialogPresetName { width: 100%; margin-top: 16px; }
+  #dialogError:empty { display: none; }
+  #dialogError { margin-top: 6px; font-size: 12px; }
+  .dialog-buttons { justify-content: flex-end; margin-top: 16px; }
   #undoLook { margin-left: auto; }
   .slider { display: flex; gap: 12px; align-items: center; flex: 1 1 220px; max-width: 400px; }
   .slider .number { display: inline-flex; gap: 4px; align-items: center; color: var(--sub); font-size: 12px; }
@@ -326,5 +334,18 @@
     </aside>
   </div>
 </main>
+<dialog id="presetDialog" aria-labelledby="presetDialogTitle">
+  <form id="presetDialogForm">
+    <h2 id="presetDialogTitle">今のデザインは保存されていません</h2>
+    <p class="sub">プリセットを適用すると、今のデザインは失われます。</p>
+    <input type="text" id="dialogPresetName" maxlength="30" placeholder="プリセットの名前" aria-label="プリセットの名前" autocomplete="off">
+    <p id="dialogError" class="bad" role="alert"></p>
+    <div class="row dialog-buttons">
+      <button type="button" class="button" id="dialogCancel">キャンセル</button>
+      <button type="button" class="button" id="dialogDiscard">保存せずに適用</button>
+      <button class="button primary">保存して適用</button>
+    </div>
+  </form>
+</dialog>
 <script type="module" src="/settings.js"></script>
 </html>

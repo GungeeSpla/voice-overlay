@@ -364,6 +364,61 @@ test('マウスで選んだ後は、撮影のキーを押してもフォーカ�
   await click(await center(label)); // デモに戻す
 });
 
+test('保存していないデザインがあるときは、プリセットを適用する前に保存するか聞く', { skip }, async () => {
+  const mode = (text) => `[...document.querySelectorAll('#lookMode label')].find((l) => l.textContent === ${JSON.stringify(text)})`;
+  const tile = (name) => `[...document.querySelectorAll('#presets button')].find((b) => b.textContent === ${JSON.stringify(name)})`;
+  const align = (text) => `[...document.querySelectorAll('.segment label')].find((l) => l.textContent === ${JSON.stringify(text)})`;
+  const dialogOpen = () => page.read(`document.querySelector('#presetDialog').open`);
+  const direction = () => page.read(`${PREVIEW}.contentDocument.body.classList.contains('vo_direction_row')`);
+  await click(await center(`document.querySelector('#tab-design')`));
+  await click(await center(mode('カスタマイズ')));
+  await until(() => page.read(`!document.querySelector('#lookFields').hidden`), 'カスタマイズの項目が出る');
+
+  // デフォルトのままなら聞かない
+  await click(await center(tile('横並び')));
+  await until(direction, '横並びになる');
+  assert.equal(await dialogOpen(), false);
+  await click(await center(tile('デフォルト')));
+  await until(async () => !(await direction()), 'デフォルトに戻る');
+
+  // 編集すると聞く。キャンセルなら何も変えない
+  await click(await center(align('中央')));
+  await click(await center(tile('横並び')));
+  await until(dialogOpen, '確認が出る（編集後）');
+  assert.equal(await page.read(`document.activeElement.id`), 'dialogPresetName');
+  await click(await center(`document.querySelector('#dialogCancel')`));
+  assert.equal(await dialogOpen(), false);
+  await sleep(300);
+  assert.equal(await direction(), false);
+
+  // 名前なしでは保存しない。名前を付けると保存してから適用する
+  await click(await center(tile('横並び')));
+  await until(dialogOpen, '確認が出る（名前を付ける）');
+  await key('Enter', 'Enter', 13);
+  await page.send('Input.dispatchKeyEvent', { type: 'char', key: 'Enter', text: '\r' });
+  await until(() => page.read(`document.querySelector('#dialogError').textContent !== ''`), '名前がないと言う');
+  await page.send('Input.insertText', { text: '中央寄せ' });
+  await click(await center(`document.querySelector('#presetDialogForm .primary')`));
+  await until(async () => !(await dialogOpen()) && (await direction()), '保存してから適用する');
+  await until(() => page.read(`[...document.querySelectorAll('#savedPresets .preset')].some((p) => p.textContent === '中央寄せ')`), '保存したプリセットが出る');
+
+  // 保存したプリセットに戻すときは、今のデザインがプリセットのままなので聞かない
+  await click(await center(`[...document.querySelectorAll('#savedPresets .preset button')].find((b) => b.textContent === '中央寄せ')`));
+  await until(async () => !(await direction()), '保存したプリセットに戻る');
+  assert.equal(await dialogOpen(), false);
+
+  // 後片付け: 保存せずに適用も確かめてから、デフォルトと標準に戻す
+  await click(await center(align('下'))); // どのプリセットとも違う形にする
+  await click(await center(tile('デフォルト')));
+  await until(dialogOpen, '確認が出る（後片付け）');
+  await click(await center(`document.querySelector('#dialogDiscard')`));
+  await until(async () => !(await dialogOpen()), '保存せずに適用する');
+  await click(await center(`document.querySelector('[aria-label="中央寄せを削除"]')`));
+  await until(() => page.read(`!document.querySelector('[aria-label="中央寄せを削除"]')`), '保存したプリセットを消す');
+  await click(await center(mode('標準')));
+  await click(await center(`document.querySelector('#tab-people')`));
+});
+
 test('ページで例外が起きていない', { skip }, () => {
   assert.deepEqual(page.errors, []);
 });

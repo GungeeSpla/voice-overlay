@@ -742,8 +742,53 @@ const sameLook = (a, b) => Object.keys(state.defaultLook).every((key) => key ===
 // 押し間違えても戻せるように、適用してからしばらくは「取り消す」を出す
 let lookBeforePreset = null;
 let undoTimer = null;
+/** 今のデザインが、組み込みのプリセットとも保存したプリセットとも違うか。違うなら、プリセットを押すと失われる */
+// まだ送っていない変更も含めた、今のデザイン
+const currentLook = () => ({ ...state.look, ...pendingLook });
+
+function isUnsavedLook() {
+  const look = currentLook();
+  const builtIn = Object.values(PRESETS).map((preset) => ({ ...state.defaultLook, ...preset, scale: look.scale }));
+  const saved = state.presets.map(({ look: savedLook }) => ({ ...state.defaultLook, ...savedLook }));
+  return ![...builtIn, ...saved].some((other) => sameLook(look, other));
+}
+
 function applyPreset(look) {
-  lookBeforePreset = state.look;
+  if (!sameLook(currentLook(), look) && isUnsavedLook()) confirmPreset(look);
+  else applyPresetNow(look);
+}
+
+// 保存していないデザインがあるときは、プリセットを適用する前に保存するか聞く
+let pendingPreset = null;
+function confirmPreset(look) {
+  pendingPreset = look;
+  $('dialogPresetName').value = '';
+  $('dialogError').textContent = '';
+  $('presetDialog').showModal();
+  $('dialogPresetName').focus();
+}
+function applyPendingPreset() {
+  const look = pendingPreset;
+  pendingPreset = null;
+  $('presetDialog').close();
+  applyPresetNow(look);
+}
+$('presetDialogForm').onsubmit = async (e) => {
+  e.preventDefault();
+  const name = $('dialogPresetName').value.trim();
+  if (!name) {
+    $('dialogError').textContent = '名前を入力してください。';
+    return $('dialogPresetName').focus();
+  }
+  if (await post('/api/preset', { action: 'save', name })) applyPendingPreset();
+  else $('dialogError').textContent = '保存できませんでした。プリセットは20個まで保存できます。';
+};
+$('dialogDiscard').onclick = applyPendingPreset;
+$('dialogCancel').onclick = () => $('presetDialog').close();
+$('presetDialog').onclose = () => { pendingPreset = null; };
+
+function applyPresetNow(look) {
+  lookBeforePreset = currentLook();
   clearTimeout(undoTimer);
   undoTimer = setTimeout(() => {
     lookBeforePreset = null;
