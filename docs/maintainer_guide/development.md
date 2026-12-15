@@ -6,6 +6,7 @@ Node.js 24以上が必要です。
 |---|---|
 | `npm start` | ソースコードから起動する |
 | `npm test` | 擬似的なDiscordを使用してテストする |
+| `npm run test:e2e` | 設定画面の操作（並べ替え、右クリックのメニュー、プリセット）をChromeでテストする（Chromeが必要。場所は`CHROME_PATH`でも指定できる） |
 | `node tools/dev/demo.js` | 擬似的なDiscordに接続した状態で起動する（画面の確認用） |
 | `node tools/dev/compare.js <StreamKit OverlayのURL>` | 同じボイスチャットのHTML・CSS・画像をStreamKit Overlayと比較する（Chromeが必要） |
 | `npm run build` | `dist/voice-overlay.exe`を作成する |

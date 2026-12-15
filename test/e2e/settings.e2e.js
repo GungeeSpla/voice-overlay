@@ -1,0 +1,260 @@
+// 設定画面の操作を、本物の Chrome で確かめる。npm run test:e2e で実行する
+// 偽の Discord につないだ見本 (tools/dev/demo.js) を起動し、マウスとキーボードの操作だけで動かす。
+// Chrome が見つからないときは飛ばす。場所は CHROME_PATH でも指定できる
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import net from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
+
+const CHROME_PATHS = [
+  process.env.CHROME_PATH,
+  'C:/Program Files/Google/Chrome/Application/chrome.exe',
+  'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe',
+  'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
+].filter(Boolean);
+const chromePath = CHROME_PATHS.find((p) => fs.existsSync(p));
+const skip = chromePath ? false : 'Chrome が見つからない';
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function until(check, message, ms = 5000) {
+  const end = Date.now() + ms;
+  for (;;) {
+    const value = await check();
+    if (value) return value;
+    if (Date.now() > end) throw new Error(`時間切れ: ${message}`);
+    await sleep(50);
+  }
+}
+
+const freePort = () => new Promise((resolve) => {
+  const server = net.createServer().listen(0, '127.0.0.1', () => {
+    const { port } = server.address();
+    server.close(() => resolve(port));
+  });
+});
+
+/** Chrome DevTools Protocol の最小限の接続 */
+class Page {
+  #ws;
+  #id = 0;
+  #waiting = new Map();
+  errors = [];
+
+  static async open(port) {
+    const targets = await (await fetch(`http://127.0.0.1:${port}/json`)).json();
+    const page = new Page();
+    page.#ws = new WebSocket(targets.find((t) => t.type === 'page').webSocketDebuggerUrl);
+    await new Promise((resolve) => { page.#ws.onopen = resolve; });
+    page.#ws.onmessage = (e) => {
+      const message = JSON.parse(e.data);
+      if (message.method === 'Runtime.exceptionThrown') page.errors.push(message.params.exceptionDetails.exception?.description);
+      page.#waiting.get(message.id)?.(message.result);
+    };
+    await page.send('Runtime.enable');
+    return page;
+  }
+
+  send(method, params = {}) {
+    return new Promise((resolve) => {
+      this.#waiting.set(++this.#id, resolve);
+      this.#ws.send(JSON.stringify({ id: this.#id, method, params }));
+    });
+  }
+
+  /** 画面に出ている内容を読むだけに使う */
+  async read(expression) {
+    const result = await this.send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
+    if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description);
+    return result.result.value;
+  }
+
+  close() {
+    this.#ws.close();
+  }
+}
+
+let demo;
+let chrome;
+let profile;
+let page;
+let base;
+
+before(async () => {
+  if (skip) return;
+  const port = await freePort();
+  base = `http://localhost:${port}`;
+  demo = spawn(process.execPath, ['tools/dev/demo.js'], { env: { ...process.env, PORT: String(port) }, stdio: 'ignore' });
+  await until(() => fetch(`${base}/settings`).then((r) => r.ok, () => false), '見本の起動', 10000);
+  profile = fs.mkdtempSync(path.join(os.tmpdir(), 'voice-overlay-e2e-'));
+  chrome = spawn(chromePath, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run', 'about:blank'], { stdio: 'ignore' });
+  const portFile = path.join(profile, 'DevToolsActivePort');
+  await until(() => fs.existsSync(portFile) && fs.readFileSync(portFile, 'utf8').includes('\n'), 'Chrome の起動', 10000);
+  page = await Page.open(fs.readFileSync(portFile, 'utf8').split('\n')[0]);
+  await page.send('Emulation.setDeviceMetricsOverride', { width: 1180, height: 900, deviceScaleFactor: 1, mobile: false });
+  await page.send('Page.navigate', { url: `${base}/settings` });
+  await until(() => page.read(`document.querySelectorAll('#inCall > .card').length === 4`), '参加者の表示');
+});
+
+after(() => {
+  page?.close();
+  chrome?.kill();
+  demo?.kill();
+  // Chrome が終わるまでプロフィールは消せないことがある
+  if (profile) setTimeout(() => fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5 }), 500).unref();
+});
+
+// ---- 操作 ----
+
+const CARD = (name) => `[...document.querySelectorAll('#inCall > .card')].find((c) => c.querySelector('.name').textContent === ${JSON.stringify(name)})`;
+const PREVIEW = `document.querySelector('#preview')`;
+const PREVIEW_ROW = (name) => `[...${PREVIEW}.contentDocument.querySelectorAll('li[data-userid]')].find((l) => l.textContent === ${JSON.stringify(name)})`;
+const MENU_ITEM = (text) => `[...document.querySelectorAll('.menu button')].find((b) => b.textContent === ${JSON.stringify(text)})`;
+
+/** 要素の中心の、ページ上の座標。プレビューの中の要素は iframe の位置を足す */
+async function center(expression, inPreview = false) {
+  return page.read(`(() => {
+    const r = (${expression}).getBoundingClientRect();
+    const f = ${inPreview} ? ${PREVIEW}.getBoundingClientRect() : { left: 0, top: 0 };
+    return [f.left + r.left + r.width / 2, f.top + r.top + r.height / 2];
+  })()`);
+}
+
+const mouse = (type, [x, y], button = 'left', buttons = 1) =>
+  page.send('Input.dispatchMouseEvent', { type, x, y, button, buttons, clickCount: 1 });
+
+async function click(point, button = 'left') {
+  await mouse('mousePressed', point, button, button === 'left' ? 1 : 2);
+  await mouse('mouseReleased', point, button, 0);
+}
+
+async function drag(from, to) {
+  await mouse('mousePressed', from);
+  for (let i = 1; i <= 10; i++) {
+    await mouse('mouseMoved', [from[0] + ((to[0] - from[0]) * i) / 10, from[1] + ((to[1] - from[1]) * i) / 10]);
+    await sleep(20);
+  }
+  await mouse('mouseReleased', to, 'left', 0);
+}
+
+async function key(name, code, keyCode, modifiers = 0) {
+  await page.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: name, code, windowsVirtualKeyCode: keyCode, modifiers });
+  await page.send('Input.dispatchKeyEvent', { type: 'keyUp', key: name, code, windowsVirtualKeyCode: keyCode, modifiers });
+}
+
+const cards = () => page.read(`[...document.querySelectorAll('#inCall > .card .name')].map((n) => n.textContent)`);
+const preview = () => page.read(`[...${PREVIEW}.contentDocument.querySelectorAll('li[data-userid]:not(.vo_leaving)')].map((l) => l.textContent)`);
+const menuItems = () => page.read(`document.querySelector('.menu').hidden ? null
+  : [...document.querySelectorAll('.menu button')].map((b) => b.textContent + (b.disabled ? '（無効）' : ''))`);
+const sameOrder = async (expected) => JSON.stringify(await cards()) === JSON.stringify(expected)
+  && JSON.stringify(await preview()) === JSON.stringify(expected);
+
+async function resetOrder() {
+  if (await page.read(`document.querySelector('#resetOrder').hidden`)) return;
+  await click(await center(`document.querySelector('#resetOrder')`));
+  await until(() => page.read(`document.querySelector('#resetOrder').hidden`), '名前順に戻す');
+}
+
+// ---- テスト ----
+
+test('カードをドラッグして並べ替えられ、離したときに編集欄は開かない', { skip }, async () => {
+  await resetOrder();
+  const start = await cards();
+  assert.deepEqual(start, ['みかん', 'りんご', '配信者', '配信者のサブPC']);
+  const to = await center(CARD('配信者'));
+  await drag(await center(CARD('みかん')), [to[0] + 40, to[1]]); // 配信者の右側で離す
+  await until(() => sameOrder(['りんご', '配信者', 'みかん', '配信者のサブPC']), 'ドラッグ後の順番');
+  assert.equal(await page.read(`!!document.querySelector('.editor')`), false);
+  assert.equal(await page.read(`document.querySelector('#resetOrder').hidden`), false);
+
+  await resetOrder();
+  assert.deepEqual(await cards(), start);
+});
+
+test('カードの右クリックでメニューが開き、移動できる', { skip }, async () => {
+  await resetOrder();
+  await click(await center(CARD('みかん')), 'right');
+  assert.deepEqual(await menuItems(), ['設定を開く', '表示しない', '先頭へ移動（無効）', '前へ移動（無効）', '後ろへ移動', '最後へ移動']);
+  await click(await center(MENU_ITEM('最後へ移動')));
+  await until(() => sameOrder(['りんご', '配信者', '配信者のサブPC', 'みかん']), '最後へ移動');
+  assert.equal(await menuItems(), null);
+
+  await click(await center(CARD('みかん')), 'right');
+  await click([5, 5]); // 外側をクリックすると閉じる
+  assert.equal(await menuItems(), null);
+  await resetOrder();
+});
+
+test('メニューから表示・非表示を切り替えられ、チェックボックスにも反映される', { skip }, async () => {
+  await click(await center(CARD('りんご')), 'right');
+  await click(await center(MENU_ITEM('表示しない')));
+  await until(async () => !(await preview()).includes('りんご'), 'プレビューから消える');
+  assert.equal(await page.read(`${CARD('りんご')}.classList.contains('off')`), true);
+
+  await click(await center(CARD('りんご')), 'right');
+  await click(await center(MENU_ITEM('設定を開く')));
+  await until(() => page.read(`document.activeElement?.ariaLabel === '表示名'`), '表示名にフォーカス');
+  assert.equal(await page.read(`document.querySelector('.editor .check input').checked`), false);
+  await click(await center(`document.querySelector('.editor .check input')`));
+  await until(async () => (await preview()).includes('りんご'), 'プレビューに戻る');
+  assert.equal(await page.read(`${CARD('りんご')}.querySelector('.eye').ariaPressed`), 'false');
+  await click(await center(`document.querySelector('.editor [aria-label="閉じる"]')`));
+});
+
+test('キーボードで開いたメニューはカードの下に出て、Esc でフォーカスが戻る', { skip }, async () => {
+  await page.read(`${CARD('りんご')}.querySelector('.open').focus()`);
+  await key('F10', 'F10', 121, 8); // Shift+F10
+  await until(menuItems, 'メニューが開く');
+  const [menuTop, cardBottom] = await page.read(`[document.querySelector('.menu').getBoundingClientRect().top, ${CARD('りんご')}.getBoundingClientRect().bottom]`);
+  assert.ok(Math.abs(menuTop - cardBottom) < 2, `メニュー ${menuTop} / カードの下端 ${cardBottom}`);
+  assert.equal(await page.read(`document.activeElement.textContent`), '設定を開く');
+  await key('ArrowDown', 'ArrowDown', 40);
+  assert.equal(await page.read(`document.activeElement.textContent`), '表示しない');
+  await key('Escape', 'Escape', 27);
+  assert.equal(await menuItems(), null);
+  assert.equal(await page.read(`document.activeElement === ${CARD('りんご')}.querySelector('.open')`), true);
+});
+
+test('プレビューのアイコンをドラッグして並べ替えられる', { skip }, async () => {
+  await resetOrder();
+  const to = await center(`${PREVIEW_ROW('配信者のサブPC')}.querySelector('img')`, true);
+  await drag(await center(`${PREVIEW_ROW('みかん')}.querySelector('img')`, true), [to[0], to[1] + 20]); // サブPCの下側で離す
+  await until(() => sameOrder(['りんご', '配信者', '配信者のサブPC', 'みかん']), 'プレビューのドラッグ後の順番');
+  assert.equal(await page.read(`!!document.querySelector('.editor')`), false);
+  await resetOrder();
+});
+
+test('プレビューの右クリックでメニューが開き、クリックで編集欄が開く', { skip }, async () => {
+  const icon = await center(`${PREVIEW_ROW('配信者')}.querySelector('img')`, true);
+  await click(icon, 'right');
+  await until(menuItems, 'メニューが開く');
+  assert.equal(await page.read(`document.querySelector('.menu-title').textContent`), '配信者');
+  await click(icon);
+  await until(() => page.read(`document.querySelector('.editor-head')?.textContent === '配信者'`), '編集欄が開く');
+  assert.equal(await menuItems(), null);
+  await click(await center(`document.querySelector('.editor [aria-label="閉じる"]')`));
+});
+
+test('プリセットを選ぶと、プレビューに反映される', { skip }, async () => {
+  const mode = (text) => `[...document.querySelectorAll('#lookMode label')].find((l) => l.textContent === ${JSON.stringify(text)})`;
+  await click(await center(`document.querySelector('#tab-design')`));
+  await click(await center(mode('カスタマイズ')));
+  await until(() => page.read(`!document.querySelector('#lookFields').hidden`), 'カスタマイズの項目が出る');
+  await click(await center(`[...document.querySelectorAll('.preset button')].find((b) => b.textContent === '横並び')`));
+  await until(() => page.read(`${PREVIEW}.contentDocument.body.classList.contains('vo_direction_row')`), '横並びになる');
+  // 押したボタンにフォーカスが残ったままでも、取り消すボタンが出る
+  assert.equal(await page.read(`document.activeElement.textContent`), '横並び');
+  assert.equal(await page.read(`document.querySelector('#undoLook').hidden`), false);
+  await click(await center(`[...document.querySelectorAll('button')].find((b) => b.textContent.includes('取り消す'))`));
+  await until(() => page.read(`!${PREVIEW}.contentDocument.body.classList.contains('vo_direction_row')`), '取り消す');
+  await click(await center(mode('StreamKit Overlayと同じ')));
+  await until(() => page.read(`document.querySelector('#lookFields').hidden`), 'StreamKit と同じに戻す');
+  await click(await center(`document.querySelector('#tab-people')`));
+});
+
+test('ページで例外が起きていない', { skip }, () => {
+  assert.deepEqual(page.errors, []);
+});

@@ -226,14 +226,17 @@ function dragCard(root, id) {
 const menu = element('div', { className: 'menu', role: 'menu', hidden: true });
 document.body.append(menu);
 
+let menuOpener = null;
+
 function openMenu(id, x, y) {
   const person = state?.people.find((p) => p.id === id);
   if (!person) return;
+  menuOpener = menu.contains(document.activeElement) ? menuOpener : document.activeElement;
   const group = groupOf(person);
   const index = group.indexOf(person);
   const last = group.length - 1;
   const item = (text, action, disabled = false) =>
-    element('button', { role: 'menuitem', text, disabled, onclick: () => { closeMenu(); action(); } });
+    element('button', { role: 'menuitem', text, disabled, onclick: () => { closeMenu(true); action(); } });
   menu.replaceChildren(
     element('div', { className: 'menu-title', text: person.name || person.label }),
     item('設定を開く', () => openEditor(id)),
@@ -251,8 +254,11 @@ function openMenu(id, x, y) {
   menu.querySelector('button:not(:disabled)').focus();
 }
 
-function closeMenu() {
+/** refocus: フォーカスを、メニューを開く前の場所へ戻す。外側のクリックで閉じたときは戻さない */
+function closeMenu(refocus = false) {
+  if (menu.hidden) return;
   menu.hidden = true;
+  if (refocus && menuOpener?.isConnected) menuOpener.focus({ preventScroll: true });
 }
 
 menu.addEventListener('keydown', (e) => {
@@ -263,7 +269,7 @@ menu.addEventListener('keydown', (e) => {
     items[(items.indexOf(document.activeElement) + step + items.length) % items.length].focus();
   } else if (e.key === 'Escape' || e.key === 'Tab') {
     e.preventDefault();
-    closeMenu();
+    closeMenu(true);
   }
 });
 document.addEventListener('pointerdown', (e) => { if (!menu.contains(e.target)) closeMenu(); }, true);
@@ -293,7 +299,10 @@ function createCard(id) {
   dragCard(root, id);
   root.addEventListener('contextmenu', (e) => {
     e.preventDefault();
-    openMenu(id, e.clientX, e.clientY);
+    // メニューキーや Shift+F10 で開いたとき (button が -1) は、マウスの位置ではなくカードの下に出す
+    const rect = root.getBoundingClientRect();
+    const fromKey = e.button !== 2;
+    openMenu(id, fromKey ? rect.left : e.clientX, fromKey ? rect.bottom : e.clientY);
   });
   return { root, update(next) {
     person = next;
@@ -635,8 +644,11 @@ function presetButton(name, look, onDelete) {
   return root;
 }
 
+const buttonKey = (button) => button.ariaLabel || button.textContent;
+
 function renderPresets() {
-  if ($('presets').contains(document.activeElement)) return; // 押した直後に作り直すと、キーボードの位置が失われる
+  // 押した直後に作り直すとキーボードの位置が失われるので、同じボタンにフォーカスを戻す
+  const focused = $('presets').contains(document.activeElement) ? buttonKey(document.activeElement) : null;
   const builtIn = Object.entries(PRESETS).map(([name, preset]) =>
     presetButton(name, { ...state.defaultLook, ...preset, scale: state.look.scale }));
   const saved = state.presets.map(({ name, look }) => presetButton(name, { ...state.defaultLook, ...look }, () => {
@@ -654,8 +666,8 @@ function renderPresets() {
   } }, icon('undo-2'), '取り消す');
   undo.hidden = !lookBeforePreset;
   $('presets').replaceChildren(...builtIn, ...saved, save, undo);
+  if (focused) [...$('presets').querySelectorAll('button')].find((b) => buttonKey(b) === focused && !b.hidden)?.focus();
 }
-$('presets').onfocusout = () => setTimeout(renderPresets);
 $('presetForm').onsubmit = async (e) => {
   e.preventDefault();
   if (await post('/api/preset', { action: 'save', name: $('presetName').value })) {
@@ -721,6 +733,8 @@ $('copy').append(icon('copy'), 'コピー');
 $('copy').onclick = () => copyText($('copy'), $('url').value);
 $('reconnect').append(icon('refresh-cw'), '再接続');
 $('reconnect').onclick = () => post('/api/reconnect');
+$('openFolder').append(icon('folder-open'), '設定フォルダを開く');
+$('openFolder').onclick = () => post('/api/folder');
 $('quit').append(icon('power'), 'voice-overlayを終了');
 $('quit').onclick = () => post('/api/quit');
 $('autostart').onchange = () => post('/api/autostart', { enabled: $('autostart').checked });
@@ -732,10 +746,17 @@ $('clientForm').onsubmit = async (e) => {
 
 $('resetOrder').onclick = () => post('/api/order', { people: [] });
 
-// プレビューでクリックした人の編集欄を開き、右クリックでメニューを出す
+// プレビューでクリックした人の編集欄を開き、右クリックでメニューを出す。ドラッグで並べ替える
 addEventListener('message', (e) => {
   if (e.origin !== location.origin || !state?.people.some((p) => p.id === e.data?.id)) return;
   if (e.data.type === 'edit') openEditor(e.data.id);
+  if (e.data.type === 'move') {
+    // 見本の上で、誰の前か後ろに落としたかを受け取る
+    const person = state.people.find((p) => p.id === e.data.id);
+    const ids = groupOf(person).map((p) => p.id).filter((id) => id !== person.id);
+    const target = ids.indexOf(e.data.before ?? e.data.after);
+    if (target >= 0) moveWithin(person.id, e.data.before ? target : target + 1);
+  }
   if (e.data.type === 'menu') {
     const frame = $('preview').getBoundingClientRect();
     openMenu(e.data.id, frame.left + e.data.x, frame.top + e.data.y);
@@ -757,6 +778,7 @@ events.onmessage = (e) => {
   renderServers();
   if (document.activeElement !== $('clientId')) $('clientId').value = state.clientId;
   $('autostartRow').hidden = state.autostart === null;
+  $('folderSection').hidden = !state.canOpenFolder;
   $('autostart').checked = Boolean(state.autostart);
 };
 events.onerror = () => {

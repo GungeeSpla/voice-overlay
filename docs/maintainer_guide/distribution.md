@@ -29,6 +29,7 @@ Client IDは公開しても問題ありません。Client Secretは、ソース�
 ```
 npm install
 npm test
+npm run test:e2e
 npm run build
 ```
 

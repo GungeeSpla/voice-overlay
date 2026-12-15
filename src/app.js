@@ -21,6 +21,7 @@ export function createApp({
   builtinClientId = BUILTIN_CLIENT_ID,
   autostart = null, // { enabled, set(enabled) }。使えない環境では null
   updater = null, // Updater。exe として動いていないときは null
+  openFolder = null, // (dir) => void。フォルダを開けない環境では null
   onQuit = () => {},
 }) {
   const settings = new Settings(dataDir);
@@ -43,12 +44,14 @@ export function createApp({
     readImage: (name) => images.read(name),
     saveImage: (data) => images.save(data),
     streams: {
-      '/events': () => overlayState(watcher.sessions, settings.values),
+      // version は、更新したあとに OBS のページを読み込み直させるため
+      '/events': () => ({ ...overlayState(watcher.sessions, settings.values), version }),
       '/settings/events': () => ({
         ...settingsState(watcher.sessions, settings.values),
         hasBuiltinClientId: builtinClientId !== '',
         autostart: autostart && autostart.enabled,
         version,
+        canOpenFolder: openFolder !== null,
         defaultLook: DEFAULT_LOOK,
         presets: settings.values.presets,
         update: updater && updater.state,
@@ -88,6 +91,10 @@ export function createApp({
       '/api/update': () => {
         if (!updater) return false;
         updater.install(); // 進み具合は updater.state で伝える
+      },
+      '/api/folder': () => {
+        if (!openFolder) return false;
+        openFolder(dataDir);
       },
       '/api/quit': () => {
         setTimeout(onQuit, 100); // 応答を返してから終わる

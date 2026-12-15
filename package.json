@@ -1,6 +1,6 @@
 {
   "name": "voice-overlay",
-  "version": "0.11.0",
+  "version": "0.12.0",
   "private": true,
   "license": "MIT",
   "description": "Discordのボイスチャットの参加者をOBSの配信画面に表示するツール",
@@ -11,6 +11,7 @@
   "scripts": {
     "start": "node src/main.js",
     "test": "node --test test/*.test.js",
+    "test:e2e": "node --test --test-concurrency=1 test/e2e/*.e2e.js",
     "build": "node tools/build.js"
   },
   "devDependencies": {

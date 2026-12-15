@@ -10,6 +10,10 @@ export function openInBrowser(url) {
   spawn('rundll32', ['url.dll,FileProtocolHandler', url], { detached: true, stdio: 'ignore' }).unref();
 }
 
+export function openFolder(dir) {
+  spawn('explorer', [dir], { detached: true, stdio: 'ignore' }).unref();
+}
+
 export async function showError(message) {
   const script = 'Add-Type -AssemblyName PresentationFramework;'
     + "[void][System.Windows.MessageBox]::Show($env:VOICE_OVERLAY_MESSAGE, 'voice-overlay')";

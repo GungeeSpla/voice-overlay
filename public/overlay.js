@@ -321,10 +321,64 @@ if (isPreview) {
     const li = e.target.closest('li');
     if (li && state.members.length) parent.postMessage({ type: 'edit', id: li.dataset.userid }, location.origin);
   });
+  dragInPreview();
   addEventListener('contextmenu', (e) => {
     e.preventDefault();
     const li = e.target.closest('li');
     if (li && state.members.length) parent.postMessage({ type: 'menu', id: li.dataset.userid, x: e.clientX, y: e.clientY }, location.origin);
+  });
+}
+
+/** 見本の上でアイコンをドラッグして、並び順を変える。離した位置を設定画面に伝え、保存は設定画面がする */
+function dragInPreview() {
+  document.head.append(Object.assign(document.createElement('style'), {
+    textContent: '.vo_sorting, .vo_sorting * { cursor: grabbing !important; user-select: none; }'
+      + ' .vo_drop { position: fixed; z-index: 1; background: #5865f2; border-radius: 2px; pointer-events: none; }',
+  }));
+  const marker = Object.assign(document.createElement('div'), { className: 'vo_drop', hidden: true });
+  document.body.append(marker);
+  list.addEventListener('dragstart', (e) => e.preventDefault()); // 画像そのもののドラッグを止める
+  list.addEventListener('pointerdown', (e) => {
+    const li = e.target.closest('li[data-userid]');
+    if (e.button !== 0 || !li || !state.members.length) return;
+    const start = { x: e.clientX, y: e.clientY };
+    let drop = null;
+    const move = (e) => {
+      if (!drop && Math.hypot(e.clientX - start.x, e.clientY - start.y) < 6) return;
+      document.body.classList.add('vo_sorting');
+      const others = [...list.querySelectorAll('li[data-userid]:not(.vo_leaving)')].filter((other) => other !== li);
+      if (!others.length) return;
+      const rects = others.map((other) => other.getBoundingClientRect());
+      // 2人目が横にずれていれば横並び
+      const all = [li, ...others].map((el) => el.getBoundingClientRect()).sort((a, b) => a.top - b.top || a.left - b.left);
+      const across = all.length > 1 && Math.abs(all[1].left - all[0].left) > Math.abs(all[1].top - all[0].top);
+      const distance = (r) => Math.hypot(e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height / 2));
+      const i = rects.reduce((best, r, j) => (distance(r) < distance(rects[best]) ? j : best), 0);
+      const r = rects[i];
+      const after = across ? e.clientX > r.left + r.width / 2 : e.clientY > r.top + r.height / 2;
+      drop = { [after ? 'after' : 'before']: others[i].dataset.userid };
+      const edge = after ? (across ? r.right : r.bottom) : (across ? r.left : r.top);
+      Object.assign(marker.style, across
+        ? { left: `${edge - 1.5}px`, top: `${r.top}px`, width: '3px', height: `${r.height}px` }
+        : { left: `${r.left}px`, top: `${edge - 1.5}px`, width: `${r.width}px`, height: '3px' });
+      marker.hidden = false;
+    };
+    const end = (e) => {
+      removeEventListener('pointermove', move);
+      removeEventListener('pointerup', end);
+      removeEventListener('pointercancel', end);
+      if (!drop) return;
+      document.body.classList.remove('vo_sorting');
+      marker.hidden = true;
+      // 離したときのクリックで編集欄が開かないようにする
+      const stop = (e) => e.stopPropagation();
+      addEventListener('click', stop, true);
+      setTimeout(() => removeEventListener('click', stop, true));
+      if (e.type === 'pointerup') parent.postMessage({ type: 'move', id: li.dataset.userid, ...drop }, location.origin);
+    };
+    addEventListener('pointermove', move);
+    addEventListener('pointerup', end);
+    addEventListener('pointercancel', end);
   });
 }
 
@@ -334,9 +388,13 @@ setInterval(() => {
   update();
 }, 160);
 
+let loadedVersion = null;
 const events = new EventSource('/events');
 events.onmessage = (e) => {
   state = JSON.parse(e.data);
+  // アプリを更新したら、OBS のページも新しい版で読み込み直す。更新中は接続が切れるので、版は別に覚えておく
+  loadedVersion ??= state.version;
+  if (state.version !== loadedVersion) return location.reload();
   update();
 };
 events.onerror = () => {
