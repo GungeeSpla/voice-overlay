@@ -217,9 +217,32 @@ function layoutRing(row) {
     `M ${point(Math.PI / 2 + angle / 2)} A ${radius} ${radius} 0 0 0 ${point(Math.PI / 2 - angle / 2)}`);
 }
 
+/** アイコンの中に置いた名前が帯の幅に収まらないときは、収まるまで字を小さくする */
+function fitName({ name }) {
+  const user = name.parentNode;
+  // StreamKit と同じ要素にしておくため、使わないときは style 属性ごと消す
+  const clear = () => {
+    if (!user.hasAttribute('style')) return;
+    user.style.removeProperty('--vo-name-fit');
+    if (!user.style.length) user.removeAttribute('style');
+  };
+  if (!document.body.classList.contains('vo_place_inside')) return clear();
+  user.style.setProperty('--vo-name-fit', '1');
+  const style = getComputedStyle(name);
+  const room = name.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+  const range = document.createRange();
+  range.selectNodeContents(name);
+  const width = range.getBoundingClientRect().width / (name.getBoundingClientRect().width / name.offsetWidth || 1);
+  if (width > room && room > 0) user.style.setProperty('--vo-name-fit', (room / width).toFixed(3));
+  else clear();
+}
+
 // 字体が後から読み込まれると文字の長さが変わるので、測り直す
 document.fonts.addEventListener('loadingdone', () => {
-  for (const row of rows.values()) if (row.ring) layoutRing(row);
+  for (const row of rows.values()) {
+    if (row.ring) layoutRing(row);
+    if (row.name) fitName(row);
+  }
 });
 
 const FADE = 200;
@@ -278,6 +301,7 @@ function updateRow(row, member, look) {
   // 「見た目」を使うときは、要素に直接書くと CSS が負けるので書かない
   if (look) name.removeAttribute('style');
   else if (!name.hasAttribute('style')) Object.assign(name.style, nameStyle);
+  fitName(row);
 }
 
 /** 設定画面の「見た目」を、body のクラスと CSS の変数にする。使わないときは何も付けない */

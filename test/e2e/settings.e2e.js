@@ -520,6 +520,10 @@ test('名前をアイコンの中や縁に重ねられる', { skip }, async () =
     const name = ${row}.querySelector('.Voice_name__TALd9').getBoundingClientRect();
     return name.left >= img.left && name.right <= img.right && name.top >= img.top && name.bottom <= img.bottom;
   })()`), '名前が画像の中にある');
+  // 長い名前は字を小さくして、「…」で切らずに収める
+  const long = `[...${PREVIEW}.contentDocument.querySelectorAll('.Voice_name__TALd9')].find((n) => n.textContent === '配信者のサブPC')`;
+  await until(() => page.read(`${long}.scrollWidth <= ${long}.clientWidth`), '長い名前が収まる');
+  assert.ok(await page.read(`parseFloat(getComputedStyle(${long}).fontSize) < parseFloat(getComputedStyle(${row}.querySelector('.Voice_name__TALd9')).fontSize)`), '長い名前だけ字が小さい');
 
   // アイコンに沿う: 名前を SVG の弧に沿わせ、元の名前は隠す
   await choose('アイコンに沿う');
@@ -529,6 +533,7 @@ test('名前をアイコンの中や縁に重ねられる', { skip }, async () =
 
   await choose('横');
   await until(() => page.read(`!${row}.querySelector('.vo_name_ring')`), '横に戻す');
+  assert.equal(await page.read(`[...${PREVIEW}.contentDocument.querySelectorAll('.Voice_user__8fGwX')].some((u) => u.hasAttribute('style'))`), false, '横では style 属性を残さない');
   await page.read(`scrollTo(0, 0)`);
   await click(await center(mode('標準')));
   await click(await center(`document.querySelector('#tab-people')`));
