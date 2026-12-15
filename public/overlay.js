@@ -196,7 +196,7 @@ function updateNameRing(row, member, look) {
   layoutRing(row);
 }
 
-/** 帯は名前の長さによらず、下側の150度に描く。帯の端は中心に向かって切る。長すぎる名前は、帯に収まるように小さくする */
+/** 帯は名前の長さに合わせて、下側の中央から両側へ伸ばす。帯の端は中心に向かって切る。帯は150度までで、それより長い名前は字を小さくする */
 const RING_ANGLE = (150 / 180) * Math.PI;
 function layoutRing(row) {
   const { center, radius, fontSize } = row.ringSize;
@@ -209,9 +209,10 @@ function layoutRing(row) {
     text.setAttribute('font-size', (fontSize * max) / length); // 字の形を崩さないように、詰めずに小さくする
     length = max;
   }
-  const angle = row.ring.querySelector('.vo_ring_back').getAttribute('stroke-linecap') === 'round'
-    ? RING_ANGLE - row.ringSize.thickness / radius // 丸い端の分だけ短くして、全体を150度に収める
-    : RING_ANGLE;
+  const round = row.ring.querySelector('.vo_ring_back').getAttribute('stroke-linecap') === 'round';
+  // 丸い端は線の外に出るので、その分だけ短く描いて、見た目の長さを合わせる
+  const capAngle = round ? row.ringSize.thickness / radius : 0;
+  const angle = Math.min(RING_ANGLE, (length + row.ringSize.thickness * 1.2) / radius) - capAngle;
   const point = (a) => `${center + radius * Math.cos(a)} ${center + radius * Math.sin(a)}`;
   row.ring.querySelector('.vo_ring_back').setAttribute('d',
     `M ${point(Math.PI / 2 + angle / 2)} A ${radius} ${radius} 0 0 0 ${point(Math.PI / 2 - angle / 2)}`);
