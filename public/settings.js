@@ -728,6 +728,15 @@ const PRESETS = {
   コンパクト: { size: 32, gap: 4, nameStyle: 'outline', nameSize: 12 },
 };
 
+// プリセットの図。40 x 40。ほかの選択肢の図と同じく、主役は塗り、脇役は薄い塗りで描く
+const PRESET_FIGURES = {
+  デフォルト: [8, 20, 32].map((y) => person(10, y, 5) + bar(18, y - 2.5, 18)).join(''),
+  横並び: [4, 15.5, 27].map((x) => `<rect x="${x}" y="11" width="9" height="9" rx="2.5"/>${bar(x, 24, 9, 4)}`).join(''),
+  立ち絵: [8, 20, 32].map((x) => `${person(x, 17, 3.5)}<rect x="${x - 4}" y="22" width="8" height="14" rx="3"/>`).join(''),
+  発話者のみ: `<circle cx="20" cy="17" r="13" opacity=".25"/>${person(20, 17, 9)}${bar(12, 32, 16)}`,
+  コンパクト: [6, 13, 20, 27, 34].map((y) => person(12, y, 2.8) + bar(17, y - 1.5, 13, 3)).join(''),
+};
+
 const sameLook = (a, b) => Object.keys(state.defaultLook).every((key) => key === 'enabled' || a[key] === b[key]);
 
 // 押し間違えても戻せるように、適用してからしばらくは「取り消す」を出す
@@ -759,13 +768,24 @@ function presetButton(name, look, onDelete) {
   return root;
 }
 
+/** 組み込みのプリセットは、図で見た目を伝える */
+function presetTile(name, look) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 40 40');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.innerHTML = PRESET_FIGURES[name];
+  const tile = element('button', { type: 'button', className: 'tile', onclick: () => applyPreset(look) }, svg, name);
+  tile.ariaCurrent = String(sameLook(state.look, look));
+  return tile;
+}
+
 const buttonKey = (button) => button.ariaLabel || button.textContent;
 
 function renderPresets() {
   // 押した直後に作り直すとキーボードの位置が失われるので、同じボタンにフォーカスを戻す
-  const focused = $('presets').contains(document.activeElement) ? buttonKey(document.activeElement) : null;
+  const focused = $('presetArea').contains(document.activeElement) ? buttonKey(document.activeElement) : null;
   const builtIn = Object.entries(PRESETS).map(([name, preset]) =>
-    presetButton(name, { ...state.defaultLook, ...preset, scale: state.look.scale }));
+    presetTile(name, { ...state.defaultLook, ...preset, scale: state.look.scale }));
   const saved = state.presets.map(({ name, look }) => presetButton(name, { ...state.defaultLook, ...look }, () => {
     post('/api/preset', { action: 'delete', name });
   }));
@@ -780,8 +800,10 @@ function renderPresets() {
     clearTimeout(undoTimer);
   } }, icon('undo-2'), '取り消す');
   undo.hidden = !lookBeforePreset;
-  $('presets').replaceChildren(...builtIn, ...saved, save, undo);
-  if (focused) [...$('presets').querySelectorAll('button')].find((b) => buttonKey(b) === focused && !b.hidden)?.focus();
+  // 保存したプリセットは名前で選ぶので、図の下に別の行で並べる
+  $('presets').replaceChildren(...builtIn);
+  $('savedPresets').replaceChildren(...saved, save, undo);
+  if (focused) [...$('presetArea').querySelectorAll('button')].find((b) => buttonKey(b) === focused && !b.hidden)?.focus();
 }
 $('presetForm').onsubmit = async (e) => {
   e.preventDefault();

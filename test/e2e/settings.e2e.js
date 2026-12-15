@@ -340,7 +340,7 @@ test('プリセットを選ぶと、プレビューに反映される', { skip }
   await click(await center(`document.querySelector('#tab-design')`));
   await click(await center(mode('カスタマイズ')));
   await until(() => page.read(`!document.querySelector('#lookFields').hidden`), 'カスタマイズの項目が出る');
-  await click(await center(`[...document.querySelectorAll('.preset button')].find((b) => b.textContent === '横並び')`));
+  await click(await center(`[...document.querySelectorAll('#presets button')].find((b) => b.textContent === '横並び')`));
   await until(() => page.read(`${PREVIEW}.contentDocument.body.classList.contains('vo_direction_row')`), '横並びになる');
   // 押したボタンにフォーカスが残ったままでも、取り消すボタンが出る
   assert.equal(await page.read(`document.activeElement.textContent`), '横並び');
