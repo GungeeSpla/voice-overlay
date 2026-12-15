@@ -95,6 +95,21 @@ export class Settings {
     return true;
   }
 
+  /**
+   * 並べ替えた人を、その順で先頭に並べる。people は [{ id, label }]。
+   * ここにない人で順番を決めていた人は、その後ろに元の順で続く。空なら名前順に戻す
+   */
+  reorderPeople(people) {
+    if (!Array.isArray(people) || !people.every((p) => isId(p?.id) && typeof p.label === 'string')) return false;
+    const ids = people.map((p) => p.id);
+    if (new Set(ids).size !== ids.length) return false;
+    const order = people.length ? [...ids, ...this.values.order.filter((id) => !ids.includes(id))] : [];
+    const updated = { ...this.values.people };
+    for (const { id, label } of people) updated[id] = { ...updated[id], label };
+    this.#savePeople(updated, order);
+    return true;
+  }
+
   #savePeople(people, order) {
     const configured = ([id, { label, ...rest }]) => order.includes(id) || Object.values(rest).some(Boolean);
     this.#save({ people: Object.fromEntries(Object.entries(people).filter(configured)), order });

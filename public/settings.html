@@ -77,7 +77,7 @@
 
   .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: 10px; }
   .group-title { margin: 20px 0 8px; color: var(--sub); font-size: 12px; font-weight: 600; }
-  #inCallTitle { margin-top: 0; }
+  #inCallTitle .group-title { margin-top: 0; }
   .card { position: relative; }
   .card .open { display: flex; flex-direction: column; gap: 6px; align-items: center; width: 100%; height: 100%; padding: 16px 8px 12px; border: 1px solid var(--line); border-radius: 12px; background: none; }
   .card .open:hover { border-color: var(--sub); }
@@ -87,7 +87,17 @@
   .card.off .avatar, .card.off .name { opacity: .35; }
   .card .eye { position: absolute; top: 4px; right: 4px; display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--sub); }
   .card .eye:hover { color: var(--text); }
-  .card .order { position: absolute; top: 8px; left: 8px; display: grid; place-items: center; min-width: 20px; height: 20px; border-radius: 999px; background: var(--accent-fill); color: #fff; font-size: 11px; font-weight: 700; }
+  .card.dragging { opacity: .5; }
+  .sorting, .sorting * { cursor: grabbing !important; user-select: none; }
+  .group-head { display: flex; justify-content: space-between; align-items: baseline; }
+  .text-button { padding: 0; border: 0; background: none; color: var(--sub); font-size: 12px; }
+  .text-button:hover { color: var(--text); }
+  .menu { position: fixed; z-index: 10; min-width: 160px; padding: 4px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); box-shadow: 0 4px 12px rgb(0 0 0 / .12); }
+  .menu-title { padding: 6px 10px 4px; color: var(--sub); font-size: 12px; font-weight: 600; }
+  .menu button { display: block; width: 100%; padding: 6px 10px; border: 0; border-radius: 6px; background: none; text-align: left; }
+  .menu button:hover:not(:disabled), .menu button:focus-visible { background: var(--accent-soft); outline: none; }
+  .menu button:disabled { color: var(--sub); opacity: .5; }
+  .menu hr { margin: 4px 0; border: 0; border-top: 1px solid var(--line); }
 
   .editor { grid-column: 1 / -1; padding: 16px; border: 1px solid var(--accent-fill); border-radius: 12px; }
   .editor-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; font-weight: 600; }
@@ -181,7 +191,7 @@
       <div role="tabpanel" id="people">
         <p id="imageError" class="bad" role="alert"></p>
         <p id="noPeople" class="sub">ボイスチャットに参加すると、ここに参加者が表示されます。</p>
-        <h3 class="group-title" id="inCallTitle">参加中</h3>
+        <div class="group-head" id="inCallTitle"><h3 class="group-title">参加中</h3><button class="text-button" id="resetOrder">名前順に戻す</button></div>
         <div class="cards" id="inCall"></div>
         <h3 class="group-title" id="notInCallTitle">設定済みのユーザー</h3>
         <div class="cards" id="notInCall"></div>
@@ -236,7 +246,7 @@
     <aside class="panel">
       <h2>プレビュー</h2>
       <iframe id="preview" src="/?preview=1" title="プレビュー"></iframe>
-      <p class="sub">アイコンをクリックすると、そのユーザーを編集できます。</p>
+      <p class="sub">アイコンをクリックすると編集できます。右クリックでメニューを開きます。</p>
     </aside>
   </div>
 </main>

@@ -327,6 +327,14 @@ test('人ごとの名前・画像・順番を変えられる', async (t) => {
   await move(2, null);
   await until(() => member(2).order === null);
 
+  const reorder = (people) => post('/api/order', { people });
+  assert.equal(await reorder([{ id: ID(1), label: 'いぬ' }, { id: ID(1), label: 'いぬ' }]), 400); // 同じ人が2回
+  assert.equal(await reorder([{ id: 'x', label: 'いぬ' }]), 400);
+  assert.equal(await reorder([{ id: ID(2), label: 'あり' }, { id: ID(1), label: 'いぬ' }]), 204);
+  await until(() => member(2).order === 0 && member(1).order === 1);
+  assert.equal(await reorder([]), 204); // 名前順に戻す
+  await until(() => member(1).order === null && member(2).order === null);
+
   assert.equal(overlay.data.look, null); // 初期状態は StreamKit と同じ見た目
   assert.equal(await post('/api/look', { size: 99999 }), 400);
   assert.equal(await post('/api/look', { align: 'middle' }), 400);

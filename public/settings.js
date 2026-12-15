@@ -150,8 +150,126 @@ function connectionNotices() {
 // ---- 参加者 ----
 
 const IMAGE_SLOTS = { idle: '通常', speaking: '発話中', muted: 'ミュート中' };
-const pinnedCount = () => state.people.filter((p) => p.order !== null).length;
 const editPerson = ({ id, label }, patch) => post('/api/person', { id, label, patch });
+
+// 並び順は「参加中」と「設定済みのユーザー」のそれぞれの中で変える。変えると、見えている全員の順番を保存する
+const groupOf = (person) => state.people.filter((p) => p.inCall === person.inCall);
+
+function saveOrder(ids) {
+  const labels = new Map(state.people.map((p) => [p.id, p.label]));
+  return post('/api/order', { people: ids.map((id) => ({ id, label: labels.get(id) })) });
+}
+
+function moveWithin(id, index) {
+  const person = state.people.find((p) => p.id === id);
+  const group = groupOf(person).map((p) => p.id).filter((other) => other !== id);
+  group.splice(Math.max(0, Math.min(index, group.length)), 0, id);
+  const others = state.people.filter((p) => p.inCall !== person.inCall).map((p) => p.id);
+  return saveOrder(person.inCall ? [...group, ...others] : [...others, ...group]);
+}
+
+function openEditor(id) {
+  selectTab('people');
+  if (editor?.id !== id) editor = createEditor(id);
+  renderPeople();
+  editor.root.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  editor.root.querySelector('input[type=text]').focus({ preventScroll: true });
+}
+
+// カードのドラッグで並べ替える。離すまでは画面の上だけで動かす
+let dragging = null;
+
+function dragCard(root, id) {
+  root.addEventListener('dragstart', (e) => e.preventDefault()); // 画像そのもののドラッグを止める
+  root.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || e.target.closest('.eye')) return;
+    const start = { x: e.clientX, y: e.clientY };
+    const move = (e) => {
+      if (!dragging) {
+        if (Math.hypot(e.clientX - start.x, e.clientY - start.y) < 6) return;
+        dragging = { id, list: root.parentElement };
+        root.classList.add('dragging');
+        document.body.classList.add('sorting');
+      }
+      const target = document.elementFromPoint(e.clientX, e.clientY)?.closest('.card');
+      if (!target || target === root || target.parentElement !== dragging.list) return;
+      const rect = target.getBoundingClientRect();
+      const after = e.clientY > rect.bottom ? true : e.clientY < rect.top ? false : e.clientX > rect.left + rect.width / 2;
+      dragging.list.insertBefore(root, after ? target.nextSibling : target);
+    };
+    const end = () => {
+      removeEventListener('pointermove', move);
+      removeEventListener('pointerup', end);
+      removeEventListener('pointercancel', end);
+      if (!dragging) return;
+      const { list } = dragging;
+      dragging = null;
+      root.classList.remove('dragging');
+      document.body.classList.remove('sorting');
+      // 離したときのクリックで編集欄が開かないようにする
+      const stop = (e) => e.stopPropagation();
+      root.addEventListener('click', stop, true);
+      setTimeout(() => root.removeEventListener('click', stop, true));
+      const index = [...list.querySelectorAll(':scope > .card')].indexOf(root);
+      const before = groupOf(state.people.find((p) => p.id === id)).findIndex((p) => p.id === id);
+      if (index === before) renderPeople();
+      else moveWithin(id, index).then((ok) => ok || renderPeople()); // 保存した結果が届くと、その順に並ぶ
+    };
+    // カードを動かすと要素のポインターキャプチャが外れるので、画面全体で追う
+    addEventListener('pointermove', move);
+    addEventListener('pointerup', end);
+    addEventListener('pointercancel', end);
+  });
+}
+
+// 右クリックのメニュー。カードとプレビューのアイコンで開く
+const menu = element('div', { className: 'menu', role: 'menu', hidden: true });
+document.body.append(menu);
+
+function openMenu(id, x, y) {
+  const person = state?.people.find((p) => p.id === id);
+  if (!person) return;
+  const group = groupOf(person);
+  const index = group.indexOf(person);
+  const last = group.length - 1;
+  const item = (text, action, disabled = false) =>
+    element('button', { role: 'menuitem', text, disabled, onclick: () => { closeMenu(); action(); } });
+  menu.replaceChildren(
+    element('div', { className: 'menu-title', text: person.name || person.label }),
+    item('設定を開く', () => openEditor(id)),
+    item(person.hidden ? '表示する' : '表示しない', () => editPerson(person, { hidden: !person.hidden })),
+    element('hr'),
+    item('先頭へ移動', () => moveWithin(id, 0), index === 0),
+    item('前へ移動', () => moveWithin(id, index - 1), index === 0),
+    item('後ろへ移動', () => moveWithin(id, index + 1), index === last),
+    item('最後へ移動', () => moveWithin(id, last), index === last),
+  );
+  menu.hidden = false;
+  const { width, height } = menu.getBoundingClientRect();
+  menu.style.left = `${Math.max(4, Math.min(x, innerWidth - width - 4))}px`;
+  menu.style.top = `${Math.max(4, Math.min(y, innerHeight - height - 4))}px`;
+  menu.querySelector('button:not(:disabled)').focus();
+}
+
+function closeMenu() {
+  menu.hidden = true;
+}
+
+menu.addEventListener('keydown', (e) => {
+  const items = [...menu.querySelectorAll('button:not(:disabled)')];
+  const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+  if (step) {
+    e.preventDefault();
+    items[(items.indexOf(document.activeElement) + step + items.length) % items.length].focus();
+  } else if (e.key === 'Escape' || e.key === 'Tab') {
+    e.preventDefault();
+    closeMenu();
+  }
+});
+document.addEventListener('pointerdown', (e) => { if (!menu.contains(e.target)) closeMenu(); }, true);
+addEventListener('blur', closeMenu); // プレビューの中をクリックしたとき
+addEventListener('resize', closeMenu);
+document.addEventListener('scroll', closeMenu, true);
 
 // 入力の途中で消えないよう、カードも編集欄も作り直さずに中身だけを変える
 const cards = new Map();
@@ -161,7 +279,6 @@ function createCard(id) {
   let person;
   const image = element('img', { className: 'avatar', alt: '' });
   const name = element('span', { className: 'name' });
-  const order = element('span', { className: 'order' });
   const open = element('button', {
     className: 'open',
     onclick: () => {
@@ -171,7 +288,13 @@ function createCard(id) {
     },
   }, image, name);
   const eye = element('button', { className: 'eye', onclick: () => editPerson(person, { hidden: !person.hidden }) });
-  const root = element('div', { className: 'card' }, open, order, eye);
+  const root = element('div', { className: 'card' }, open, eye);
+  root.dataset.id = id;
+  dragCard(root, id);
+  root.addEventListener('contextmenu', (e) => {
+    e.preventDefault();
+    openMenu(id, e.clientX, e.clientY);
+  });
   return { root, update(next) {
     person = next;
     const src = person.idle ? `/images/${person.idle}` : avatarUrl(person);
@@ -179,8 +302,6 @@ function createCard(id) {
     name.textContent = person.name || person.label;
     name.title = person.name ? `${person.name}（${person.label}）` : person.label;
     open.ariaExpanded = String(editor?.id === id);
-    order.hidden = person.order === null;
-    order.textContent = person.order + 1;
     root.classList.toggle('off', person.hidden);
     if (eye.ariaPressed !== String(person.hidden)) {
       eye.replaceChildren(icon(person.hidden ? 'eye-off' : 'eye'));
@@ -227,7 +348,6 @@ function createImageSlot(key, label, getPerson) {
 
 function createEditor(id) {
   let person;
-  const move = (position) => post('/api/order', { id, label: person.label, position });
   const title = element('span');
   const close = element('button', {
     ariaLabel: '閉じる',
@@ -245,10 +365,9 @@ function createEditor(id) {
   });
   const slots = Object.entries(IMAGE_SLOTS).map(([key, label]) => createImageSlot(key, label, () => person));
 
-  const pin = element('button', { className: 'button', text: '先頭に固定', onclick: () => move(pinnedCount()) });
-  const left = element('button', { className: 'button', ariaLabel: '前へ', onclick: () => move(person.order - 1) }, icon('chevron-left'));
-  const right = element('button', { className: 'button', ariaLabel: '後ろへ', onclick: () => move(person.order + 1) }, icon('chevron-right'));
-  const unpin = element('button', { className: 'button', text: '固定を解除', onclick: () => move(null) });
+  const index = () => groupOf(person).indexOf(person);
+  const left = element('button', { className: 'button', ariaLabel: '前へ', onclick: () => moveWithin(id, index() - 1) }, icon('chevron-left'));
+  const right = element('button', { className: 'button', ariaLabel: '後ろへ', onclick: () => moveWithin(id, index() + 1) }, icon('chevron-right'));
   const speakFor = element('select', { ariaLabel: '発話の連動', onchange: () => editPerson(person, { speakFor: speakFor.value }) });
   const shown = element('input', { type: 'checkbox', onchange: () => editPerson(person, { hidden: !shown.checked }) });
   const speakHint = element('p', { className: 'sub hint' });
@@ -263,7 +382,7 @@ function createEditor(id) {
       element('span', { text: '表示' }), element('label', { className: 'check' }, shown, 'オーバーレイに表示する'),
       element('span', { text: '表示名' }), name,
       element('span', { text: '画像' }), element('div', { className: 'slots' }, ...slots.map((s) => s.root)),
-      element('span', { text: '並び順' }), element('div', { className: 'row' }, pin, left, right, unpin),
+      element('span', { text: '並び順' }), element('div', { className: 'row' }, left, right),
       element('span', { text: '発話の連動' }), element('div', {},
         speakFor, speakHint),
       element('span', { text: '個別表示' }), element('div', {}, copy)));
@@ -276,9 +395,6 @@ function createEditor(id) {
     name.placeholder = person.label;
     if (document.activeElement !== name) name.value = person.name;
     for (const slot of slots) slot.update();
-    const pinned = person.order !== null;
-    pin.hidden = pinned;
-    for (const button of [left, right, unpin]) button.hidden = !pinned;
     // 選べるのは自分以外の人。選んだ人が一覧から消えても、選択は残して見せる
     const choices = [['', 'なし'], ...state.people.filter((p) => p.id !== id).map((p) => [p.id, p.name || p.label])];
     if (person.speakFor && !choices.some(([value]) => value === person.speakFor)) choices.push([person.speakFor, '（不明なユーザー）']);
@@ -288,8 +404,8 @@ function createEditor(id) {
       speakFor.replaceChildren(...choices.map(([value, text]) => element('option', { value, text })));
     }
     if (document.activeElement !== speakFor) speakFor.value = person.speakFor;
-    left.disabled = person.order === 0;
-    right.disabled = person.order === pinnedCount() - 1;
+    left.disabled = index() === 0;
+    right.disabled = index() === groupOf(person).length - 1;
   } };
 }
 
@@ -304,6 +420,7 @@ function arrange(list, children) {
 }
 
 function renderPeople() {
+  if (dragging) return; // 離したあとにそろえる
   const ids = new Set(state.people.map((p) => p.id));
   for (const id of cards.keys()) if (!ids.has(id)) cards.delete(id);
   if (editor && !ids.has(editor.id)) editor = null;
@@ -325,6 +442,7 @@ function renderPeople() {
     $(`${id}Title`).hidden = !group.length;
   }
   $('noPeople').hidden = groups.inCall.length > 0;
+  $('resetOrder').hidden = !state.people.some((p) => p.order !== null);
 }
 
 // ---- デザイン ----
@@ -612,14 +730,16 @@ $('clientForm').onsubmit = async (e) => {
   $('clientError').textContent = ok ? '' : 'Client IDは数字のみで入力してください。';
 };
 
-// プレビューでクリックした人の編集欄を開く
+$('resetOrder').onclick = () => post('/api/order', { people: [] });
+
+// プレビューでクリックした人の編集欄を開き、右クリックでメニューを出す
 addEventListener('message', (e) => {
-  if (e.origin !== location.origin || e.data?.type !== 'edit' || !state?.people.some((p) => p.id === e.data.id)) return;
-  selectTab('people');
-  if (editor?.id !== e.data.id) editor = createEditor(e.data.id);
-  renderPeople();
-  editor.root.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-  editor.root.querySelector('input[type=text]').focus({ preventScroll: true });
+  if (e.origin !== location.origin || !state?.people.some((p) => p.id === e.data?.id)) return;
+  if (e.data.type === 'edit') openEditor(e.data.id);
+  if (e.data.type === 'menu') {
+    const frame = $('preview').getBoundingClientRect();
+    openMenu(e.data.id, frame.left + e.data.x, frame.top + e.data.y);
+  }
 });
 
 const events = new EventSource('/settings/events');

@@ -315,11 +315,16 @@ if (isPreview) {
     speaker += 1;
     update();
   }, 1500);
-  // クリックした人を設定画面で編集できるようにする。仮の参加者は編集できない
+  // クリックした人を設定画面で編集できるようにし、右クリックでメニューを出す。仮の参加者は編集できない
   document.head.append(Object.assign(document.createElement('style'), { textContent: 'li[data-userid]:not([data-userid="1"],[data-userid="2"],[data-userid="3"]) { cursor: pointer; }' }));
   list.addEventListener('click', (e) => {
     const li = e.target.closest('li');
     if (li && state.members.length) parent.postMessage({ type: 'edit', id: li.dataset.userid }, location.origin);
+  });
+  addEventListener('contextmenu', (e) => {
+    e.preventDefault();
+    const li = e.target.closest('li');
+    if (li && state.members.length) parent.postMessage({ type: 'menu', id: li.dataset.userid, x: e.clientX, y: e.clientY }, location.origin);
   });
 }
 

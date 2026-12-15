@@ -74,8 +74,9 @@ export function createApp({
         if (!settings.updatePerson(id, label, patch)) return false;
         web.broadcast();
       },
-      '/api/order': ({ id, label, position }) => {
-        if (!settings.movePerson(id, label, position)) return false;
+      '/api/order': ({ id, label, position, people }) => {
+        const done = people ? settings.reorderPeople(people) : settings.movePerson(id, label, position);
+        if (!done) return false;
         web.broadcast();
       },
       '/api/reconnect': () => watcher.restart(clientId()),
