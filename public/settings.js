@@ -553,6 +553,7 @@ const FIGURES = {
     none: person(20, 20, 11),
     blink: `<circle cx="20" cy="20" r="17" opacity=".25"/>${person(20, 20, 11)}`,
     bounce: `${person(20, 13, 11)}<ellipse cx="20" cy="35" rx="9" ry="2.5" opacity=".4"/>`,
+    zoom: `${person(20, 20, 11)}<path d="M3 3h8L3 11zM37 3v8L29 3zM3 37v-8l8 8zM37 37h-8l8-8z" opacity=".4"/>`,
   },
 };
 
@@ -575,7 +576,7 @@ const LOOK_GROUPS = {
     ['全体の倍率', [{ key: 'scale', min: 0.5, max: 3, step: 0.1, unit: '倍' }]],
   ],
   発話中の表示: [
-    ['動き', [{ key: 'motion', choices: { none: 'なし', blink: '点滅', bounce: 'ぴょこぴょこ' } }]],
+    ['動き', [{ key: 'motion', choices: { none: 'なし', blink: '点滅', bounce: 'ぴょこぴょこ', zoom: 'グワングワン' } }]],
     ['動きの速さ', [{ key: 'speed', min: 0.2, max: 2, step: 0.1, unit: '秒' }], (look) => look.motion !== 'none'],
     ['縁取り・光', [
       { key: 'outline', toggle: '縁取り' },

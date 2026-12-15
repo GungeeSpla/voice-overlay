@@ -351,6 +351,8 @@ test('人ごとの名前・画像・順番を変えられる', async (t) => {
   await until(() => !overlay.data.presets['横 用']);
   for (const key of ['glow', 'imageFade', 'enterFade', 'muteIcon']) assert.equal(await post('/api/look', { [key]: 'on' }), 400);
   assert.equal(await post('/api/look', { outlineColor: 'red;}' }), 400);
+  assert.equal(await post('/api/look', { motion: 'spin' }), 400);
+  assert.equal(await post('/api/look', { motion: 'zoom' }), 204);
   await post('/api/look', { enabled: true, shape: 'standing', size: 400 });
   await until(() => overlay.data.look?.size === 400);
   assert.equal(overlay.data.look.direction, 'column');

@@ -62,13 +62,22 @@ function avatarUrl({ id, avatar, discriminator }) {
     : `https://cdn.discordapp.com/embed/avatars/${Number(discriminator) % 5}.png`;
 }
 
+/** グワングワンの拡大率を、1往復ごとにばらばらにする。0 が等倍で、.3 なら130% */
+function shuffleZoom(img) {
+  for (const n of [1, 2, 3]) img.style.setProperty(`--vo-zoom-${n}`, (0.04 + Math.random() * 0.26).toFixed(3));
+}
+
 function createRow() {
   const li = document.createElement('li');
   const img = document.createElement('img');
   li.append(img);
   // 話し終わったら、今の1往復が終わって元の位置に戻ったところで止める。途中で止めると位置が飛ぶ
-  img.addEventListener('animationiteration', () => {
+  img.addEventListener('animationiteration', (e) => {
     if (!li.classList.contains('wrapper_speaking')) li.classList.remove('vo_moving');
+    else if (e.animationName === 'vo-zoom') shuffleZoom(img);
+  });
+  img.addEventListener('animationstart', (e) => {
+    if (e.animationName === 'vo-zoom') shuffleZoom(img);
   });
   if (options.hide_names) return { li, img };
   const user = document.createElement('div');
