@@ -610,11 +610,16 @@ let pendingLook = {};
 let lookTimer = null;
 function editLook(patch) {
   Object.assign(pendingLook, patch);
-  lookTimer ??= setTimeout(() => {
-    post('/api/look', pendingLook);
-    pendingLook = {};
-    lookTimer = null;
-  }, 80);
+  lookTimer ??= setTimeout(flushLook, 80);
+}
+/** まだ送っていない変更を、すぐに送る */
+function flushLook() {
+  clearTimeout(lookTimer);
+  lookTimer = null;
+  if (!Object.keys(pendingLook).length) return Promise.resolve(true);
+  const patch = pendingLook;
+  pendingLook = {};
+  return post('/api/look', patch);
 }
 
 /** 大きな図の選択肢 (tile) は、見た目の違いを図で伝えたい項目だけに使う。small は図を小さくして横に並べる */
@@ -753,25 +758,27 @@ function isUnsavedLook() {
   return ![...builtIn, ...saved].some((other) => sameLook(look, other));
 }
 
-function applyPreset(look) {
-  if (!sameLook(currentLook(), look) && isUnsavedLook()) confirmPreset(look);
-  else applyPresetNow(look);
+// 同じ内容のプリセットが複数あるときは、最後に選んだか保存したものだけを選択中にする
+let chosenPreset = null;
+function applyPreset(key, look) {
+  if (!sameLook(currentLook(), look) && isUnsavedLook()) confirmPreset(key, look);
+  else applyPresetNow(key, look);
 }
 
 // 保存していないデザインがあるときは、プリセットを適用する前に保存するか聞く
 let pendingPreset = null;
-function confirmPreset(look) {
-  pendingPreset = look;
+function confirmPreset(key, look) {
+  pendingPreset = { key, look };
   $('dialogPresetName').value = '';
   $('dialogError').textContent = '';
   $('presetDialog').showModal();
   $('dialogPresetName').focus();
 }
 function applyPendingPreset() {
-  const look = pendingPreset;
+  const { key, look } = pendingPreset;
   pendingPreset = null;
   $('presetDialog').close();
-  applyPresetNow(look);
+  applyPresetNow(key, look);
 }
 $('presetDialogForm').onsubmit = async (e) => {
   e.preventDefault();
@@ -780,14 +787,15 @@ $('presetDialogForm').onsubmit = async (e) => {
     $('dialogError').textContent = '名前を入力してください。';
     return $('dialogPresetName').focus();
   }
-  if (await post('/api/preset', { action: 'save', name })) applyPendingPreset();
+  if (await flushLook() && await post('/api/preset', { action: 'save', name })) applyPendingPreset();
   else $('dialogError').textContent = '保存できませんでした。プリセットは20個まで保存できます。';
 };
 $('dialogDiscard').onclick = applyPendingPreset;
 $('dialogCancel').onclick = () => $('presetDialog').close();
 $('presetDialog').onclose = () => { pendingPreset = null; };
 
-function applyPresetNow(look) {
+function applyPresetNow(key, look) {
+  chosenPreset = key;
   lookBeforePreset = currentLook();
   clearTimeout(undoTimer);
   undoTimer = setTimeout(() => {
@@ -795,11 +803,11 @@ function applyPresetNow(look) {
     renderLook();
   }, 10000);
   editLook({ ...look, enabled: true });
+  renderPresets();
 }
 
 function presetButton(name, look, onDelete) {
-  const root = element('span', { className: 'preset' }, element('button', { type: 'button', text: name, onclick: () => applyPreset(look) }));
-  root.ariaCurrent = String(sameLook(state.look, look));
+  const root = element('span', { className: 'preset' }, element('button', { type: 'button', text: name, onclick: () => applyPreset(`saved:${name}`, look) }));
   if (onDelete) {
     const copy = element('button', {
       type: 'button',
@@ -819,9 +827,7 @@ function presetTile(name, look) {
   svg.setAttribute('viewBox', '0 0 40 40');
   svg.setAttribute('aria-hidden', 'true');
   svg.innerHTML = PRESET_FIGURES[name];
-  const tile = element('button', { type: 'button', className: 'tile', onclick: () => applyPreset(look) }, svg, name);
-  tile.ariaCurrent = String(sameLook(state.look, look));
-  return tile;
+  return element('button', { type: 'button', className: 'tile', onclick: () => applyPreset(`builtIn:${name}`, look) }, svg, name);
 }
 
 const buttonKey = (button) => button.ariaLabel || button.textContent;
@@ -845,6 +851,13 @@ function renderPresets() {
     clearTimeout(undoTimer);
   } }, icon('undo-2'), '取り消す');
   undo.hidden = !lookBeforePreset;
+  const entries = [
+    ...Object.keys(PRESETS).map((name, i) => [`builtIn:${name}`, builtIn[i], { ...state.defaultLook, ...PRESETS[name], scale: state.look.scale }]),
+    ...state.presets.map(({ name, look }, i) => [`saved:${name}`, saved[i], { ...state.defaultLook, ...look }]),
+  ];
+  const matches = entries.filter(([, , look]) => sameLook(state.look, look));
+  const current = matches.find(([key]) => key === chosenPreset) ?? matches[0];
+  for (const [, el] of entries) el.ariaCurrent = String(el === current?.[1]);
   // 保存したプリセットは名前で選ぶので、図の下に別の行で並べる
   $('presets').replaceChildren(...builtIn);
   $('savedPresets').replaceChildren(...saved, save, undo);
@@ -852,9 +865,12 @@ function renderPresets() {
 }
 $('presetForm').onsubmit = async (e) => {
   e.preventDefault();
-  if (await post('/api/preset', { action: 'save', name: $('presetName').value })) {
+  const name = $('presetName').value.trim();
+  if (await flushLook() && await post('/api/preset', { action: 'save', name })) {
+    chosenPreset = `saved:${name}`;
     $('presetName').value = '';
     $('presetForm').hidden = true;
+    renderPresets();
   }
 };
 $('presetCancel').onclick = () => {
@@ -913,7 +929,12 @@ $('url').onfocus = () => $('url').select();
 $('github').append(icon('external-link'));
 $('obsGuide').append(icon('external-link'));
 $('copy').append(icon('copy'), 'コピー');
-$('copy').onclick = () => copyText($('copy'), $('url').value);
+// コピーした範囲が分かるように、URLを選択した状態にする
+$('copy').onclick = async () => {
+  await copyText($('copy'), $('url').value);
+  $('url').focus();
+  $('url').select();
+};
 $('reconnect').append(icon('refresh-cw'), '再接続');
 $('reconnect').onclick = () => post('/api/reconnect');
 $('openFolder').append(icon('folder-open'), '設定フォルダを開く');

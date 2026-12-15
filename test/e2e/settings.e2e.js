@@ -419,6 +419,43 @@ test('保存していないデザインがあるときは、プリセットを�
   await click(await center(`document.querySelector('#tab-people')`));
 });
 
+test('名前を付けて保存した後も保存ボタンが残り、選択中になるのは1つだけ', { skip }, async () => {
+  const mode = (text) => `[...document.querySelectorAll('#lookMode label')].find((l) => l.textContent === ${JSON.stringify(text)})`;
+  const tile = (name) => `[...document.querySelectorAll('#presets button')].find((b) => b.textContent === ${JSON.stringify(name)})`;
+  const saveButton = `[...document.querySelectorAll('#savedPresets button')].find((b) => b.textContent.includes('今のデザインを保存'))`;
+  const current = () => page.read(`[...document.querySelectorAll('#presetArea [aria-current=true]')].map((e) => e.textContent).join()`);
+  await click(await center(`document.querySelector('#tab-design')`));
+  await click(await center(mode('カスタマイズ')));
+  await until(() => page.read(`!document.querySelector('#lookFields').hidden`), 'カスタマイズの項目が出る');
+
+  // デフォルトと同じデザインのまま、名前を付けて保存する
+  await click(await center(saveButton));
+  await page.send('Input.insertText', { text: '同じ' });
+  await click(await center(`document.querySelector('#presetForm .primary')`));
+  await until(() => page.read(`document.querySelector('#presetForm').hidden`), '保存欄が閉じる');
+  await until(() => page.read(`!!${saveButton} && !${saveButton}.hidden`), '保存ボタンが戻る');
+  await sleep(500);
+  await until(async () => (await current()) === '同じ', '保存したものだけが選択中になる');
+
+  await click(await center(tile('デフォルト')));
+  await until(async () => (await current()) === 'デフォルト', 'デフォルトだけが選択中になる');
+
+  await click(await center(`document.querySelector('[aria-label="同じを削除"]')`));
+  await until(() => page.read(`!document.querySelector('[aria-label="同じを削除"]')`), '保存したプリセットを消す');
+  await click(await center(mode('標準')));
+  await click(await center(`document.querySelector('#tab-people')`));
+});
+
+test('URLをコピーすると、URLが選択された状態になる', { skip }, async () => {
+  await page.send('Browser.grantPermissions', { origin: base, permissions: ['clipboardReadWrite', 'clipboardSanitizedWrite'] });
+  await click(await center(`document.querySelector('#copy')`));
+  await until(() => page.read(`document.querySelector('#copy').classList.contains('copied')`), 'コピーしましたと出る');
+  assert.equal(await page.read(`navigator.clipboard.readText()`), `${base}/`);
+  assert.equal(await page.read(`document.activeElement.id`), 'url');
+  assert.equal(await page.read(`(() => { const u = document.querySelector('#url'); return u.selectionStart === 0 && u.selectionEnd === u.value.length; })()`), true);
+  await click(await center(`document.querySelector('h1')`)); // 選択を外す
+});
+
 test('ページで例外が起きていない', { skip }, () => {
   assert.deepEqual(page.errors, []);
 });
