@@ -26,8 +26,8 @@
   button:disabled { opacity: .35; cursor: default; }
   :is(a, button, input, summary):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   /* 隠したラジオボタンなどは、クリックでも :focus-visible になるので、キーボードで操作している間だけ枠を出す */
-  :root:not(.pointer) :is(.tile, .segment label, .slot label, .color, .switch):has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
-  :is(.tile, .segment label, .slot label, .color, .switch) :focus-visible { outline: none; }
+  :root:not(.pointer) :is(.tile, .segment label, .slot label, .color, .switch, .backs label):has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+  :is(.tile, .segment label, .slot label, .color, .switch, .backs label) :focus-visible { outline: none; }
   [hidden] { display: none !important; }
   .icon { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   .sub { color: var(--sub); }
@@ -88,10 +88,20 @@
   aside { position: sticky; top: 16px; overflow: hidden; }
   aside h2 { padding: 10px 16px; font-weight: 600; }
   .preview-head { display: flex; justify-content: space-between; align-items: center; padding-right: 12px; }
-  .preview-head label { display: inline-flex; gap: 8px; align-items: center; color: var(--sub); font-size: 12px; }
-  .preview-head select { min-width: 0; padding: 3px 8px; font-size: 12px; }
-  #preview { display: block; width: 100%; height: 420px; border: 0; background: #4d5a68; color-scheme: normal; }
-  aside p { padding: 8px 16px; font-size: 12px; }
+  #previewZoom { margin-left: 6px; font-size: 12px; font-weight: 400; font-variant-numeric: tabular-nums; }
+  .segment.small { padding: 2px; border-radius: 8px; font-size: 12px; }
+  .segment.small label { padding: 2px 10px; border-radius: 6px; }
+  /* 配信画面は透明なので、背景は OBS のシーンに近いものを選べるようにする */
+  #preview { display: block; width: 100%; height: 420px; border: 0; color-scheme: normal; }
+  #preview, .backs .dark { background: #4d5a68; }
+  #preview.light, .backs .light { background: #e9ecef; }
+  #preview.checker, .backs .checker { background: repeating-conic-gradient(#c9ced4 0 25%, #f1f3f5 0 50%) 0 0 / 16px 16px; }
+  .backs .checker { background-size: 8px 8px; }
+  .preview-foot { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 8px 12px 8px 16px; }
+  .preview-foot p { font-size: 12px; }
+  .backs { display: flex; flex: none; gap: 6px; }
+  .backs label { position: relative; width: 20px; height: 20px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgb(127 127 127 / .4); }
+  .backs label:has(:checked) { outline: 2px solid var(--accent-fill); outline-offset: 2px; }
 
   [role=tablist] { display: flex; border-bottom: 1px solid var(--line); overflow-x: auto; overflow-y: hidden; }
   [role=tab] { display: inline-flex; gap: 8px; align-items: center; padding: 12px 18px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--sub); white-space: nowrap; }
@@ -298,16 +308,14 @@
 
     <aside class="panel">
       <div class="preview-head">
-        <h2>プレビュー</h2>
-        <label>発話
-          <select id="previewSource">
-            <option value="random">デモ</option>
-            <option value="real">実際の通話</option>
-          </select>
-        </label>
+        <h2>プレビュー <span id="previewZoom" class="sub" hidden></span></h2>
+        <div class="segment small" id="previewSource" role="radiogroup" aria-label="プレビューの発話"></div>
       </div>
       <iframe id="preview" src="/?preview=1" title="プレビュー"></iframe>
-      <p class="sub">アイコンをクリックすると編集できます。右クリックでメニューを開きます。</p>
+      <div class="preview-foot">
+        <p class="sub">アイコンをクリックすると編集できます。右クリックでメニューを開きます。</p>
+        <div class="backs" id="previewBack" role="radiogroup" aria-label="プレビューの背景"></div>
+      </div>
     </aside>
   </div>
 </main>

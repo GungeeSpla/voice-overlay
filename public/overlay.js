@@ -317,7 +317,8 @@ function previewState({ members, look }) {
     members: people.map((member, i) => ({ ...member, ...(showMute && i === people.length - 1 && { self_mute: true }), speaking: previewSpeaking(member) })),
   };
 }
-// 大きな立ち絵でも全体が見えるように縮める
+// 大きな立ち絵でも全体が見えるように縮める。縮めた倍率は設定画面に伝える
+let shownZoom = null;
 function fitPreview() {
   const root = document.getElementById('root');
   root.style.zoom = 1;
@@ -326,6 +327,8 @@ function fitPreview() {
   const zoom = Math.min(1, innerHeight / scrollHeight);
   root.style.zoom = zoom;
   root.style.setProperty('--vo-fit', zoom);
+  if (zoom !== shownZoom) parent.postMessage({ type: 'zoom', value: zoom }, location.origin);
+  shownZoom = zoom;
 }
 if (isPreview) {
   list.addEventListener('load', fitPreview, true); // 画像の大きさは読み込むまで分からない

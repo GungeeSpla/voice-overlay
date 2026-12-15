@@ -276,12 +276,10 @@ test('プレビューの右クリックで、発話の見せ方を固定でき�
 
 test('プレビューの発話を、実際の通話に合わせられる', { skip }, async () => {
   const speaking = (name) => page.read(`${PREVIEW_ROW(name)}.classList.contains('wrapper_speaking')`);
-  const select = async (keyName, keyCode) => {
-    await page.read(`document.querySelector('#previewSource').focus()`);
-    await key(keyName, keyName, keyCode); // 閉じた選択欄は、矢印キーで値が変わる
-  };
-  await select('ArrowDown', 40);
-  assert.equal(await page.read(`document.querySelector('#previewSource').value`), 'real');
+  const SOURCE = (text) => `[...document.querySelectorAll('#previewSource label')].find((l) => l.textContent === ${JSON.stringify(text)})`;
+  const source = () => page.read(`document.querySelector('#previewSource :checked').value`);
+  await click(await center(SOURCE('実際の通話')));
+  assert.equal(await source(), 'real');
   // 見本では、みかんだけが本当に話している。切り替えがプレビューに届くまで待つ
   await until(async () => !(await speaking('りんご')) && !(await speaking('配信者')), 'デモの発話が止まる');
   for (const end = Date.now() + 2500; Date.now() < end; await sleep(100)) {
@@ -295,10 +293,46 @@ test('プレビューの発話を、実際の通話に合わせられる', { ski
   // 設定画面を開き直しても覚えている
   await page.send('Page.reload');
   await until(() => page.read(`document.querySelectorAll('#inCall > .card').length === 4`), '参加者の表示');
-  assert.equal(await page.read(`document.querySelector('#previewSource').value`), 'real');
-  await select('ArrowUp', 38);
-  assert.equal(await page.read(`document.querySelector('#previewSource').value`), 'random');
+  assert.equal(await source(), 'real');
+  await click(await center(SOURCE('デモ')));
+  assert.equal(await source(), 'random');
   await until(() => speaking('りんご'), 'りんごがデモで話す', 15000);
+});
+
+test('プレビューの背景を選べ、開き直しても覚えている', { skip }, async () => {
+  const back = (value) => `document.querySelector('#previewBack input[value=${value}]').parentElement`;
+  const background = () => page.read(`getComputedStyle(${PREVIEW}).backgroundImage + ' ' + getComputedStyle(${PREVIEW}).backgroundColor`);
+  assert.match(await background(), /none rgb\(77, 90, 104\)/); // 初めは暗い背景
+  await click(await center(back('checker')));
+  assert.match(await background(), /conic-gradient/);
+  await page.send('Page.reload');
+  await until(() => page.read(`document.querySelectorAll('#inCall > .card').length === 4`), '参加者の表示');
+  assert.match(await background(), /conic-gradient/);
+  await click(await center(back('dark')));
+  assert.match(await background(), /none rgb\(77, 90, 104\)/);
+});
+
+test('大きくてプレビューに収まらないときは、縮小した倍率を出す', { skip }, async () => {
+  const zoom = () => page.read(`document.querySelector('#previewZoom').hidden ? null : document.querySelector('#previewZoom').textContent`);
+  assert.equal(await zoom(), null);
+  const mode = (text) => `[...document.querySelectorAll('#lookMode label')].find((l) => l.textContent === ${JSON.stringify(text)})`;
+  await click(await center(`document.querySelector('#tab-design')`));
+  await click(await center(mode('カスタマイズ')));
+  await until(() => page.read(`!document.querySelector('#lookFields').hidden`), 'カスタマイズの項目が出る');
+  // 大きさの欄に 800 を入れて、プレビューの高さに収まらなくする
+  await click(await center(`document.querySelector('[aria-label="大きさの値"]')`));
+  await key('a', 'KeyA', 65, 2); // Ctrl+A
+  await page.send('Input.insertText', { text: '800' });
+  await key('Tab', 'Tab', 9); // 欄から離れると確定する
+  await until(zoom, '倍率が出る');
+  assert.match(await zoom(), /^\d+%に縮小$/);
+  await click(await center(`document.querySelector('[aria-label="大きさの値"]')`));
+  await key('a', 'KeyA', 65, 2);
+  await page.send('Input.insertText', { text: '56' });
+  await key('Tab', 'Tab', 9); // 欄から離れると確定する
+  await click(await center(mode('StreamKit Overlayと同じ')));
+  await until(async () => (await zoom()) === null, '倍率が消える');
+  await click(await center(`document.querySelector('#tab-people')`));
 });
 
 test('プリセットを選ぶと、プレビューに反映される', { skip }, async () => {

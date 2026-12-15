@@ -241,17 +241,44 @@ let menuOpener = null;
 // プレビューでの発話の見せ方。全体はデモ (ランダムに話す) か実際の通話かを選び、ブラウザに覚えておく。
 // 人ごとの固定は保存せず、この画面を開いている間だけ使う
 const previewSpeaking = new Map(); // id → 'on' | 'off'。ないときは全体の設定に従う
-$('previewSource').value = localStorage.getItem('previewSource') === 'real' ? 'real' : 'random';
+let previewSource = localStorage.getItem('previewSource') === 'real' ? 'real' : 'random';
 // 固定しない人は、全体の設定 (デモか実際の通話) に従う
 const SPEAKING_MODES = { on: '話している', off: '話していない', auto: '固定しない' };
 function sendPreviewSpeaking() {
-  $('preview').contentWindow.postMessage({ type: 'speaking', source: $('previewSource').value, modes: Object.fromEntries(previewSpeaking) }, location.origin);
+  $('preview').contentWindow.postMessage({ type: 'speaking', source: previewSource, modes: Object.fromEntries(previewSpeaking) }, location.origin);
 }
 $('preview').addEventListener('load', sendPreviewSpeaking); // 読み込み直したプレビューにも伝える
-$('previewSource').onchange = () => {
-  localStorage.setItem('previewSource', $('previewSource').value);
-  sendPreviewSpeaking();
+radioGroup($('previewSource'), {
+  name: 'previewSource',
+  choices: { random: 'デモ', real: '実際の通話' },
+  onSelect: (value) => {
+    previewSource = value;
+    localStorage.setItem('previewSource', value);
+    sendPreviewSpeaking();
+  },
+})(previewSource);
+
+// プレビューの背景。ブラウザに覚えておく
+const PREVIEW_BACKS = { dark: '暗い背景', light: '明るい背景', checker: '透明（市松模様）' };
+const showBack = (value) => {
+  $('preview').className = value === 'dark' ? '' : value;
+  localStorage.setItem('previewBack', value);
 };
+const savedBack = Object.hasOwn(PREVIEW_BACKS, localStorage.getItem('previewBack')) ? localStorage.getItem('previewBack') : 'dark';
+radioGroup($('previewBack'), {
+  name: 'previewBack',
+  choices: PREVIEW_BACKS,
+  onSelect: showBack,
+  content: (value, text) => {
+    const label = element('span', { className: 'hidden-input', text });
+    return [label];
+  },
+})(savedBack);
+for (const label of $('previewBack').children) {
+  label.classList.add(label.querySelector('input').value);
+  label.title = PREVIEW_BACKS[label.querySelector('input').value];
+}
+showBack(savedBack);
 
 function openMenu(id, x, y) {
   const person = state?.people.find((p) => p.id === id);
@@ -833,7 +860,14 @@ $('resetOrder').onclick = () => post('/api/order', { people: [] });
 
 // プレビューでクリックした人の編集欄を開き、右クリックでメニューを出す。ドラッグで並べ替える
 addEventListener('message', (e) => {
-  if (e.origin !== location.origin || !state?.people.some((p) => p.id === e.data?.id)) return;
+  if (e.origin !== location.origin) return;
+  // 大きな立ち絵などで見本を縮めているときは、その倍率を見出しの横に出す
+  if (e.data?.type === 'zoom' && typeof e.data.value === 'number') {
+    $('previewZoom').hidden = e.data.value >= 1;
+    $('previewZoom').textContent = `${Math.round(e.data.value * 100)}%に縮小`;
+    return;
+  }
+  if (!state?.people.some((p) => p.id === e.data?.id)) return;
   if (e.data.type === 'edit') openEditor(e.data.id);
   if (e.data.type === 'move') {
     // 見本の上で、誰の前か後ろに落としたかを受け取る
