@@ -23,6 +23,14 @@ export async function showError(message) {
   });
 }
 
+/** このPCに入っているフォントの名前。日本語の名前があるものは日本語で返る */
+export async function listFonts() {
+  const script = '[Console]::OutputEncoding = [Text.Encoding]::UTF8; Add-Type -AssemblyName System.Drawing;'
+    + '(New-Object System.Drawing.Text.InstalledFontCollection).Families | ForEach-Object { $_.Name }';
+  const { stdout } = await run('powershell', ['-NoProfile', '-Command', script], { windowsHide: true, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
+  return [...new Set(stdout.split(/\r?\n/).map((name) => name.trim()).filter(Boolean))];
+}
+
 /** サインイン時の自動起動 */
 export async function createAutostart(exePath) {
   const command = `"${exePath}" --background`;

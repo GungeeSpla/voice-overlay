@@ -22,6 +22,7 @@ export function createApp({
   autostart = null, // { enabled, set(enabled) }。使えない環境では null
   updater = null, // Updater。exe として動いていないときは null
   openFolder = null, // (dir) => void。フォルダを開けない環境では null
+  listFonts = null, // () => Promise<string[]>。PCのフォントの名前。取れない環境では null
   onQuit = () => {},
 }) {
   const settings = new Settings(dataDir);
@@ -43,6 +44,7 @@ export function createApp({
     readFont: (name) => fonts.read(name),
     readImage: (name) => images.read(name),
     saveImage: (data) => images.save(data),
+    reads: listFonts ? { '/api/fonts': listFonts } : {},
     streams: {
       // version は、更新したあとに OBS のページを読み込み直させるため
       '/events': () => ({ ...overlayState(watcher.sessions, settings.values), version }),
@@ -52,6 +54,7 @@ export function createApp({
         autostart: autostart && autostart.enabled,
         version,
         canOpenFolder: openFolder !== null,
+        canListFonts: listFonts !== null,
         defaultLook: DEFAULT_LOOK,
         presets: settings.values.presets,
         update: updater && updater.state,

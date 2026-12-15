@@ -155,7 +155,7 @@ function updateNameRing(row, member, look) {
     row.ringKey = null;
     return;
   }
-  const key = [member.id, member.name, look.size, look.scale, look.nameInnerScale, look.nameStyle].join('\n');
+  const key = [member.id, member.name, look.size, look.scale, look.nameInnerScale, look.nameStyle, look.nameFont].join('\n');
   if (row.ringKey === key) return;
   row.ringKey = key;
   row.ring?.remove();
@@ -354,6 +354,7 @@ function applyLook(look) {
     'name-back': rgba(look.nameBackColor, look.nameBackOpacity / 100),
     'name-size': `${look.nameSize * look.scale}px`,
     'name-inner': look.nameInnerScale / 100,
+    'name-font': look.nameFont ? `"${look.nameFont}", "gg sans"` : '"gg sans"',
     'name-x': `${look.nameX * look.scale}px`,
     'name-y': `${look.nameY * look.scale}px`,
   };

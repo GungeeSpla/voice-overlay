@@ -619,6 +619,7 @@ const LOOK_GROUPS = {
     ['名前の表示', [{ key: 'names', toggle: true }]],
     ['配置', [{ key: 'namePlace', choices: { right: '横', below: '縦', inside: '帯', around: '円弧' } }], (look) => look.names, '「円弧」は、画像の形が丸のときだけ使えます。'],
     ['スタイル', [{ key: 'nameStyle', choices: { rounded: '角丸背景', capsule: 'カプセル型背景', outline: '縁取り', text: '文字のみ' } }], (look) => look.names],
+    ['フォント', [{ key: 'nameFont', font: true }], (look) => look.names && state.canListFonts],
     // アイコンに重ねるときは、帯ごと大きさを変えるので % で指定する
     ['文字', [
       { key: 'nameColor', color: true },
@@ -648,9 +649,126 @@ function flushLook() {
   return post('/api/look', patch);
 }
 
+// ---- フォント ----
+
+const FONT_SAMPLE = 'あいう 漢字 Abc 123';
+const DEFAULT_FONT = '標準（gg sans）';
+const fontStack = (name) => (name ? `"${name}", "gg sans"` : '"gg sans"');
+
+/** ブラウザがそのフォントで描けるか。代わりのフォントを変えても幅が変わらなければ、そのフォントで描いている */
+const measure = document.createElement('canvas').getContext('2d');
+function canUseFont(name) {
+  const width = (fallback) => {
+    measure.font = `600 40px "${name}", ${fallback}`;
+    return measure.measureText(FONT_SAMPLE).width;
+  };
+  const mono = width('monospace');
+  return mono === width('serif') && mono === width('fantasy');
+}
+
+/** PC に入っているフォントから、見本を見ながら選ぶ。一覧は初めて開いたときに読み込む */
+function createFontPicker(onSelect) {
+  let current = '';
+  let options = null;
+  const currentName = element('span', { className: 'font-current' });
+  const toggle = element('button', {
+    type: 'button',
+    className: 'button font-button',
+    ariaExpanded: 'false',
+    onclick: () => (panel.hidden ? open() : close()),
+  }, currentName, icon('chevron-right'));
+  const search = element('input', { type: 'search', placeholder: 'フォント名で絞り込み', ariaLabel: 'フォント名で絞り込み', autocomplete: 'off', oninput: () => filter() });
+  const list = element('div', { className: 'font-list', role: 'listbox', ariaLabel: 'フォント' });
+  const status = element('p', { className: 'sub font-status' });
+  const panel = element('div', { className: 'font-panel', hidden: true }, search, list, status);
+  const root = element('div', { className: 'font-picker' }, toggle, panel);
+
+  const option = (name) => {
+    const button = element('button', {
+      type: 'button',
+      role: 'option',
+      className: 'font-option',
+      onclick: () => {
+        onSelect(name);
+        show(name);
+        close();
+        toggle.focus();
+      },
+    }, element('span', { className: 'font-name', text: name || DEFAULT_FONT }), element('span', { className: 'font-sample', text: FONT_SAMPLE }));
+    button.style.fontFamily = fontStack(name);
+    button.dataset.name = name;
+    return button;
+  };
+  const mark = () => {
+    for (const button of options ?? []) button.ariaSelected = String(button.dataset.name === current);
+  };
+  const filter = () => {
+    const word = search.value.trim().toLowerCase();
+    let count = 0;
+    for (const button of options ?? []) {
+      button.hidden = button.dataset.unusable === 'true' || (Boolean(word) && !button.dataset.name.toLowerCase().includes(word));
+      if (!button.hidden) count++;
+    }
+    if (options) status.textContent = count ? '' : '見つかりません。';
+  };
+  async function load() {
+    status.textContent = '読み込み中…';
+    const response = await fetch('/api/fonts').catch(() => null);
+    if (!response?.ok) {
+      status.textContent = 'フォントの一覧を読み込めませんでした。';
+      return;
+    }
+    const names = (await response.json()).sort((a, b) => a.localeCompare(b, 'ja'));
+    options = [option(''), ...names.map(option)];
+    list.replaceChildren(...options);
+    mark();
+    filter();
+    // ブラウザで使えないフォントは、出してから少しずつ確かめて隠す。全部を先に確かめると数秒待たせる
+    const rest = options.slice(1);
+    for (let i = 0; i < rest.length; i += 40) {
+      await new Promise((resolve) => setTimeout(resolve));
+      for (const button of rest.slice(i, i + 40)) button.dataset.unusable = String(!canUseFont(button.dataset.name));
+      filter();
+    }
+  }
+  // 開くたびに絞り込みを解き、選んでいるフォントを見せる
+  function open() {
+    panel.hidden = false;
+    toggle.ariaExpanded = 'true';
+    search.value = '';
+    search.focus();
+    if (!options) return load();
+    filter();
+    options.find((button) => button.dataset.name === current)?.scrollIntoView({ block: 'nearest' });
+  }
+  function close() {
+    panel.hidden = true;
+    toggle.ariaExpanded = 'false';
+  }
+  function show(name) {
+    current = name;
+    currentName.textContent = name || DEFAULT_FONT;
+    currentName.style.fontFamily = fontStack(name);
+    mark();
+  }
+  root.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !panel.hidden) {
+      e.stopPropagation();
+      close();
+      toggle.focus();
+    }
+  });
+  document.addEventListener('pointerdown', (e) => {
+    if (!panel.hidden && !root.contains(e.target)) close();
+  });
+  show('');
+  return { root, update: (value) => { if (value !== current) show(value); } };
+}
+
 /** 大きな図の選択肢 (tile) は、見た目の違いを図で伝えたい項目だけに使う。small は図を小さくして横に並べる */
-function createLookControl(title, { key, choices, small, write, toggle, color, min, max, step = 1, unit }) {
+function createLookControl(title, { key, choices, small, write, toggle, color, font, min, max, step = 1, unit }) {
   const onSelect = (value) => editLook(write ? write(value) : { [key]: value });
+  if (font) return createFontPicker(onSelect);
   if (choices) {
     const hasFigure = Object.hasOwn(FIGURES, key);
     const tile = hasFigure && !small;

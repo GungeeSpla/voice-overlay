@@ -26,6 +26,7 @@ export const DEFAULT_LOOK = {
   nameBackColor: '#1e2124', // 背景か縁取りの色
   nameBackOpacity: 95,
   nameSize: 14,
+  nameFont: '', // 名前のフォント。空なら gg sans (StreamKit と同じ)
   nameInnerScale: 100, // アイコンに重ねた名前の大きさ (%)。帯も同じ比率で広がる
   nameX: 0,
   nameY: 0,
@@ -34,6 +35,8 @@ export const DEFAULT_LOOK = {
 const oneOf = (...values) => (v) => values.includes(v);
 const range = (min, max) => (v) => Number.isFinite(v) && v >= min && v <= max;
 const isBoolean = (v) => typeof v === 'boolean';
+// CSS に引用符で囲んで入れるので、囲みを抜けられる文字は受け付けない
+const isFontName = (v) => typeof v === 'string' && v.length <= 100 && !/["\\;{}<>\u0000-\u001f\u007f]/.test(v);
 const isColor = (v) => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
 
 export const LOOK_VALIDATORS = {
@@ -62,6 +65,7 @@ export const LOOK_VALIDATORS = {
   nameBackColor: isColor,
   nameBackOpacity: range(0, 100),
   nameSize: range(8, 100),
+  nameFont: isFontName,
   nameInnerScale: range(50, 200),
   nameX: range(-500, 500),
   nameY: range(-500, 500),

@@ -626,6 +626,15 @@ test('通話にいない人をユーザーIDで追加して設定でき、一覧
   await until(() => page.read(`document.querySelector('#notInCall .editor .editor-title')?.textContent.includes('ぶどう')`), '編集欄が開く');
   assert.equal(await error(), '');
   assert.equal(await page.read(`document.querySelector('#addPersonForm').hidden`), true);
+  // 編集欄を開くと滑らかにスクロールするので、止まってからカードを押す
+  let last = null;
+  await until(async () => {
+    const y = await page.read('scrollY');
+    const settled = y === last;
+    last = y;
+    await sleep(100);
+    return settled;
+  }, 'スクロールが止まる');
 
   await click(await center(NOT_IN_CALL('ぶどう')), 'right');
   await until(menuItems, 'メニューが開く');
@@ -633,6 +642,46 @@ test('通話にいない人をユーザーIDで追加して設定でき、一覧
   await until(() => page.read(`!${NOT_IN_CALL('ぶどう')}`), '一覧から外れる');
   assert.match(page.dialogs.at(-1), /ぶどうの設定を消して、一覧から外しますか？/);
   await page.read(`scrollTo(0, 0)`);
+});
+
+test('名前のフォントを、PCのフォントから見本を見ながら選べる', { skip }, async () => {
+  const mode = (text) => `[...document.querySelectorAll('#lookMode label')].find((l) => l.textContent === ${JSON.stringify(text)})`;
+  const OPTION = (name) => `[...document.querySelectorAll('.font-option')].find((o) => o.querySelector('.font-name').textContent === ${JSON.stringify(name)})`;
+  const shown = () => page.read(`[...document.querySelectorAll('.font-option:not([hidden]) .font-name')].map((n) => n.textContent)`);
+  const nameFont = () => page.read(`${PREVIEW}.contentWindow.getComputedStyle(${PREVIEW}.contentDocument.querySelector('.Voice_name__TALd9')).fontFamily`);
+  await click(await center(`document.querySelector('#tab-design')`));
+  await click(await center(mode('カスタマイズ')));
+  await until(() => page.read(`!document.querySelector('#lookFields').hidden`), 'カスタマイズの項目が出る');
+  await until(async () => (await nameFont()) === '"gg sans"', '標準は gg sans');
+  await page.read(`document.querySelector('.font-button').scrollIntoView({ block: 'start' })`);
+  assert.equal(await page.read(`document.querySelector('.font-current').textContent`), '標準（gg sans）');
+  await click(await center(`document.querySelector('.font-button')`));
+  await until(async () => (await shown()).length > 1, 'フォントの一覧が出る');
+  // このPCで使えないフォントは出さない。見本はそのフォントで描く
+  const usable = JSON.stringify(['標準（gg sans）', 'Arial', 'Courier New', 'Times New Roman', 'メイリオ']);
+  await until(async () => JSON.stringify(await shown()) === usable, '使えないフォントが隠れる');
+  assert.match(await page.read(`getComputedStyle(${OPTION('Courier New')}).fontFamily`), /^"Courier New"/);
+  assert.equal(await page.read(`document.activeElement.type`), 'search');
+  await page.send('Input.insertText', { text: 'cour' });
+  await until(async () => JSON.stringify(await shown()) === '["Courier New"]', '絞り込める');
+  await click(await center(OPTION('Courier New')));
+  await until(async () => (await nameFont()) === '"Courier New", "gg sans"', 'プレビューの名前がそのフォントになる');
+  assert.equal(await page.read(`document.querySelector('.font-panel').hidden`), true);
+  assert.equal(await page.read(`document.querySelector('.font-current').textContent`), 'Courier New');
+
+  await click(await center(`document.querySelector('.font-button')`));
+  assert.equal(await page.read(`${OPTION('Courier New')}.ariaSelected`), 'true');
+  await key('Escape', 'Escape', 27);
+  assert.equal(await page.read(`document.querySelector('.font-panel').hidden`), true);
+  await click(await center(`document.querySelector('.font-button')`));
+  // 開き直すと、絞り込みが解けて全部出る
+  assert.equal(await page.read(`document.querySelector('.font-panel input').value`), '');
+  assert.equal((await shown()).length, 5);
+  await click(await center(OPTION('標準（gg sans）')));
+  await until(async () => (await nameFont()) === '"gg sans"', '標準に戻る');
+  await page.read(`scrollTo(0, 0)`);
+  await click(await center(mode('標準')));
+  await click(await center(`document.querySelector('#tab-people')`));
 });
 
 test('ページで例外が起きていない', { skip }, () => {

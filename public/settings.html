@@ -129,6 +129,24 @@
   .group-head { display: flex; justify-content: space-between; align-items: baseline; }
   .text-button { padding: 0; border: 0; background: none; color: var(--sub); font-size: 12px; }
   .text-button:hover { color: var(--text); }
+  @font-face { font-family: "gg sans"; font-weight: 600; src: url(/fonts/600-normal.woff2) format("woff2"); }
+  .font-picker { position: relative; width: 100%; }
+  .font-button { justify-content: space-between; width: 100%; max-width: 360px; font-weight: 600; }
+  .font-button .icon { transform: rotate(90deg); transition: transform .15s; }
+  .font-button[aria-expanded=true] .icon { transform: rotate(-90deg); }
+  .font-current { overflow: hidden; font-size: 15px; text-overflow: ellipsis; white-space: nowrap; }
+  .font-panel { margin-top: 8px; padding: 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+  .font-panel input { width: 100%; box-sizing: border-box; }
+  .font-list { display: flex; flex-direction: column; max-height: 360px; margin-top: 8px; overflow-y: auto; }
+  .font-option { display: flex; gap: 16px; justify-content: space-between; align-items: baseline; padding: 8px 10px; border: 0; border-radius: 6px; background: none; font-weight: 600; text-align: left; content-visibility: auto; contain-intrinsic-size: auto 38px; }
+  .font-option:hover { background: var(--line); }
+  .font-option[aria-selected=true] { background: var(--accent-fill); color: #fff; }
+  .font-option[hidden] { display: none; }
+  .font-name { overflow: hidden; font-size: 16px; text-overflow: ellipsis; white-space: nowrap; }
+  .font-sample { flex: none; color: var(--sub); font-size: 14px; }
+  .font-option[aria-selected=true] .font-sample { color: inherit; }
+  .font-status:empty { display: none; }
+  .font-status { margin: 8px 2px 0; }
   #addPersonOpen { margin-top: 20px; }
   #addPersonForm { margin-top: 20px; }
   #addPersonId { width: 15em; }

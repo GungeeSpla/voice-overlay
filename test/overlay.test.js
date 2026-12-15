@@ -362,6 +362,9 @@ test('人ごとの名前・画像・順番を変えられる', async (t) => {
   assert.equal(await post('/api/look', { silent: 'translucent' }), 204);
   assert.equal(await post('/api/look', { visible: 'first' }), 400);
   assert.equal(await post('/api/look', { visible: 'latest' }), 204);
+  for (const font of ['a"b', 'a;b', 'a}b', 'a\\b', 'a<b', 'a\nb', 'x'.repeat(101), 1]) assert.equal(await post('/api/look', { nameFont: font }), 400, String(font));
+  assert.equal(await post('/api/look', { nameFont: 'ＤＦまるもじ体 W3' }), 204);
+  assert.equal(await post('/api/look', { nameFont: '' }), 204);
   await post('/api/look', { enabled: true, shape: 'standing', size: 400 });
   await until(() => overlay.data.look?.size === 400);
   assert.equal(overlay.data.look.direction, 'column');

@@ -32,6 +32,8 @@ const app = createApp({
   builtinClientId: process.argv[2] === '--no-client-id' ? '' : '100000000000000000',
   autostart: { enabled: false, async set(value) { this.enabled = value; } },
   openFolder: (dir) => console.log(`フォルダを開く: ${dir}`), // 見本では開かない
+  // どの PC でも同じになるように、Windows に入っているフォントと、入っていないフォントを返す
+  listFonts: async () => ['Arial', 'Courier New', 'Times New Roman', 'メイリオ', 'このPCにないフォント'],
   // 認証だけをまねる。フォントは本物を取得する
   fetch: async (url, options) => (String(url).includes('/oauth2/')
     ? Response.json({ access_token: 'a', refresh_token: 'r', expires_in: 3600 })

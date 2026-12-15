@@ -17,10 +17,11 @@ const PAGES = {
 /**
  * streams: パス -> 送る内容を返す関数 (SSE)
  * actions: パス -> 受け取った JSON を処理する関数 (POST)。false を返すと 400
+ * reads: パス -> 返す JSON を作る関数 (GET)
  * readFont: フォントの名前を受け取って中身を返す関数
  * readImage, saveImage: 人ごとの画像の読み書き (images.js)
  */
-export function createServer({ streams, actions, readFont, readImage, saveImage }) {
+export function createServer({ streams, actions, reads = {}, readFont, readImage, saveImage }) {
   // パス -> (開いている画面 -> 最後に送った内容)
   const clients = new Map(Object.keys(streams).map((url) => [url, new Map()]));
   const message = (url) => `data: ${JSON.stringify(streams[url]())}\n\n`;
@@ -61,6 +62,14 @@ export function createServer({ streams, actions, readFont, readImage, saveImage 
     const font = pathname.match(/^\/fonts\/([4-8]00-(?:normal|italic))\.woff2$/)?.[1];
     if (req.url === '/ping') {
       res.writeHead(200, { 'Content-Type': 'text/plain' }).end('voice-overlay');
+    } else if (Object.hasOwn(reads, req.url)) {
+      try {
+        const data = await reads[req.url]();
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }).end(JSON.stringify(data));
+      } catch (error) {
+        log(`${req.url} を返せません: ${error.message}`);
+        res.writeHead(500).end();
+      }
     } else if (clients.has(req.url)) {
       res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store' });
       const text = message(req.url);

@@ -4,7 +4,7 @@ import packageJson from '../package.json' with { type: 'json' };
 import { createApp } from './app.js';
 import { isPackaged } from './assets.js';
 import { log, openLog } from './log.js';
-import { createAutostart, openFolder, openInBrowser, showError } from './windows.js';
+import { createAutostart, listFonts, openFolder, openInBrowser, showError } from './windows.js';
 import { showTray } from './tray.js';
 import { Updater } from './updater.js';
 
@@ -46,6 +46,7 @@ async function main() {
     autostart,
     updater,
     openFolder,
+    listFonts,
     onQuit: quit,
   });
   const { port } = app.settings.values;
