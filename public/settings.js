@@ -863,12 +863,11 @@ $('filter').oninput = renderServers;
 
 // ---- 全体 ----
 
-$('url').value = `${location.origin}/`;
-$('url').onfocus = () => $('url').select();
+$('url').textContent = `${location.origin}/`;
 $('github').append(icon('external-link'));
 $('obsGuide').append(icon('external-link'));
 $('copy').append(icon('copy'), 'コピー');
-$('copy').onclick = () => copyText($('copy'), $('url').value);
+$('copy').onclick = () => copyText($('copy'), $('url').textContent);
 $('reconnect').append(icon('refresh-cw'), '再接続');
 $('reconnect').onclick = () => post('/api/reconnect');
 $('openFolder').append(icon('folder-open'), '設定フォルダを開く');

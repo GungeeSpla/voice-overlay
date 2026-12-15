@@ -69,13 +69,12 @@
   .dot.error { background: var(--bad); }
   .avatar { border-radius: 50%; object-fit: cover; object-position: top; }
 
-  #urlPanel { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; gap: 8px 16px; align-items: center; padding: 16px 20px; }
+  #urlPanel { display: grid; grid-template-columns: auto minmax(0, auto) auto 1fr; gap: 8px 16px; align-items: center; padding: 16px 20px; }
   #urlPanel h2 { font-weight: 600; }
-  /* 書き換える欄ではないので、入力欄の見た目にしない。クリックすると全体を選ぶ */
-  #url { width: 100%; padding: 8px 12px; border: 1px solid transparent; background: var(--base); font: 15px/1.4 Consolas, "Cascadia Mono", monospace; cursor: text; }
-  #url:focus-visible { outline: none; border-color: var(--accent); }
+  /* 書き換える欄ではないので、枠も背景もない文字として見せる。クリックすると全体を選ぶ */
+  #url { overflow: hidden; font: 17px/1.4 Consolas, "Cascadia Mono", monospace; text-overflow: ellipsis; white-space: nowrap; user-select: all; }
   #copy { justify-content: center; min-width: 140px; } /* 「コピーしました」になっても幅を変えない */
-  #obsGuide { display: inline-flex; gap: 4px; align-items: center; color: var(--sub); font-size: 13px; text-decoration: none; white-space: nowrap; }
+  #obsGuide { justify-self: end; display: inline-flex; gap: 4px; align-items: center; color: var(--sub); font-size: 13px; text-decoration: none; white-space: nowrap; }
   #obsGuide:hover { color: var(--text); }
   #obsGuide .icon { width: 14px; height: 14px; }
   .button.copied, .button.primary.copied { border-color: var(--good); background: var(--good); color: #fff; }
@@ -239,7 +238,7 @@
 <main>
   <section id="urlPanel" class="panel">
     <h2>OBSに設定するURL</h2>
-    <input type="text" id="url" aria-label="OBSに設定するURL" readonly>
+    <code id="url"></code>
     <button id="copy" class="button primary"></button>
     <a id="obsGuide" href="https://github.com/GungeeSpla/voice-overlay/blob/master/docs/user_guide/02_obs.md" target="_blank" rel="noopener">OBSへの追加方法</a>
   </section>
