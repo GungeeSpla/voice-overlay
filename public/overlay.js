@@ -377,11 +377,11 @@ function render({ members, look }) {
   applyLook(look);
   zoomLook = look;
   if (look?.motion === 'zoom' && !zoomFrame) zoomFrame = requestAnimationFrame(zoomStep);
-  const speakingOnly = options.limit_speaking || look?.silent === 'hide';
+  const speakingOnly = options.limit_speaking || look?.visible === 'speaking';
   const latest = latestSpeaker(members);
   const shown = members
     .filter((member) => (!speakingOnly || member.speaking) && (!only || member.id === only))
-    .filter((member) => look?.silent !== 'latest' || member.id === latest)
+    .filter((member) => look?.visible !== 'latest' || member.id === latest)
     .sort((a, b) => {
       // 順番を決めた人が先。ほかの人は StreamKit と同じ並べ方
       if (a.order !== b.order) return (a.order ?? Infinity) - (b.order ?? Infinity);

@@ -358,9 +358,10 @@ test('人ごとの名前・画像・順番を変えられる', async (t) => {
   assert.equal(await post('/api/look', { namePlace: 'around' }), 204);
   assert.equal(await post('/api/look', { nameInnerScale: 300 }), 400);
   assert.equal(await post('/api/look', { nameInnerScale: 150 }), 204);
-  assert.equal(await post('/api/look', { silent: 'first' }), 400);
-  assert.equal(await post('/api/look', { silent: 'latest' }), 204);
+  assert.equal(await post('/api/look', { silent: 'latest' }), 400); // 表示する人は visible で選ぶ
   assert.equal(await post('/api/look', { silent: 'translucent' }), 204);
+  assert.equal(await post('/api/look', { visible: 'first' }), 400);
+  assert.equal(await post('/api/look', { visible: 'latest' }), 204);
   await post('/api/look', { enabled: true, shape: 'standing', size: 400 });
   await until(() => overlay.data.look?.size === 400);
   assert.equal(overlay.data.look.direction, 'column');
@@ -479,15 +480,17 @@ test('読み上げ bot が話している間、連動先の人を話している
   assert.deepEqual(state(2), { speaking: false, muted: true });
 });
 
-test('名前の配置の古い値 (side) は、並びに合わせて右か下に読み替える', async () => {
+test('古い設定を読み替える: 名前の配置の side は並びに合わせて右か下に、silent の hide と latest は表示する人に', async () => {
   const { Settings } = await import('../src/settings.js');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'voice-overlay-test-'));
   fs.writeFileSync(path.join(dir, 'settings.json'), JSON.stringify({
-    look: { enabled: true, direction: 'row', namePlace: 'side' },
-    presets: [{ name: '縦', look: { direction: 'column' } }, { name: '重ねる', look: { direction: 'row', namePlace: 'inside' } }],
+    look: { enabled: true, direction: 'row', namePlace: 'side', silent: 'latest' },
+    presets: [{ name: '縦', look: { direction: 'column', silent: 'hide' } }, { name: '重ねる', look: { direction: 'row', namePlace: 'inside', silent: 'dim' } }],
   }));
   const settings = new Settings(dir);
   assert.equal(settings.values.look.namePlace, 'below');
   assert.deepEqual(settings.values.presets.map((preset) => preset.look.namePlace), ['right', 'inside']);
+  assert.deepEqual([settings.values.look.visible, settings.values.look.silent], ['latest', 'show']);
+  assert.deepEqual(settings.values.presets.map(({ look }) => [look.visible, look.silent]), [['speaking', 'show'], [undefined, 'dim']]);
   fs.rmSync(dir, { recursive: true, force: true });
 });

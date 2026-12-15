@@ -15,7 +15,8 @@ export const DEFAULT_LOOK = {
   speed: 0.6, // 動きの1往復にかかる秒数
   lipSync: false, // 話している間、通常の画像と話しているときの画像を交互に出す
   imageFade: false, // 登録した画像を滑らかに切り替える。lipSync のときは使わない
-  silent: 'show', // 話していない人: show | dim | translucent | hide | latest (話している人のうち、最後に話し始めた1人だけを出す)
+  visible: 'all', // 表示する人: all | speaking (話している人のみ) | latest (話している人のうち、最後に話し始めた1人だけ)
+  silent: 'show', // visible が all のときの、話していない人: show | dim | translucent
   enterFade: false, // 入退室のとき、現れ方・消え方とほかの人の移動を滑らかにする
   muteIcon: false,
   names: true,
@@ -50,7 +51,8 @@ export const LOOK_VALIDATORS = {
   speed: range(0.2, 3),
   lipSync: isBoolean,
   imageFade: isBoolean,
-  silent: oneOf('show', 'dim', 'translucent', 'hide', 'latest'),
+  visible: oneOf('all', 'speaking', 'latest'),
+  silent: oneOf('show', 'dim', 'translucent'),
   enterFade: isBoolean,
   muteIcon: isBoolean,
   names: isBoolean,
@@ -65,11 +67,16 @@ export const LOOK_VALIDATORS = {
   nameY: range(-500, 500),
 };
 
-/**
- * v0.24.0 までの namePlace: 'side' は、縦並びなら右、横並びなら下に名前を出していた。
- * 並びによらず位置が決まる right と below に読み替える。namePlace がない (v0.21 まで) ときも同じ
- */
+/** 前のバージョンで保存した設定を、今の項目に読み替える */
 export function migrateLook(look) {
-  if (look.namePlace !== undefined && look.namePlace !== 'side') return look;
-  return { ...look, namePlace: look.direction === 'row' ? 'below' : 'right' };
+  const migrated = { ...look };
+  // v0.24.0 までの namePlace: 'side' は、縦並びなら右、横並びなら下に名前を出していた。
+  // 並びによらず位置が決まる right と below に読み替える。namePlace がない (v0.21 まで) ときも同じ
+  if (migrated.namePlace === undefined || migrated.namePlace === 'side') migrated.namePlace = migrated.direction === 'row' ? 'below' : 'right';
+  // v0.27.0 までは、表示する人も silent で選んでいた (hide: 話している人のみ、latest: 最新の発話者のみ)
+  if (migrated.silent === 'hide' || migrated.silent === 'latest') {
+    migrated.visible = migrated.silent === 'hide' ? 'speaking' : 'latest';
+    migrated.silent = 'show';
+  }
+  return migrated;
 }

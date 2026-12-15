@@ -602,7 +602,8 @@ const LOOK_GROUPS = {
       read: (look) => (look.lipSync ? 'lipSync' : look.imageFade ? 'fade' : 'cut'),
       write: (value) => ({ lipSync: value === 'lipSync', imageFade: value === 'fade' }),
     }], undefined, '発話中の画像を設定したユーザーに使われます。'],
-    ['話していない人', [{ key: 'silent', choices: { show: 'そのまま', dim: '暗くする', translucent: '半透明', hide: '非表示', latest: '最新の発話者のみ' } }], undefined, '「最新の発話者のみ」は、話している人のうち、最後に話し始めた1人だけを表示します。'],
+    ['表示する人', [{ key: 'visible', choices: { all: '全員', speaking: '話している人のみ', latest: '最新の発話者のみ' } }], undefined, '「最新の発話者のみ」は、話している人のうち、最後に話し始めた1人だけを表示します。'],
+    ['話していない人', [{ key: 'silent', choices: { show: 'そのまま', dim: '暗くする', translucent: '半透明' } }], (look) => look.visible === 'all'],
   ],
   'ミュート・入退室': [
     ['ミュートの表示', [{ key: 'muteIcon', toggle: true }]],
@@ -748,7 +749,7 @@ const PRESETS = {
   デフォルト: {},
   横並び: { direction: 'row', shape: 'rounded', gap: 12, nameStyle: 'capsule', namePlace: 'below' },
   立ち絵: { direction: 'row', align: 'bottom', shape: 'standing', size: 300, outline: false, glow: true, motion: 'bounce', imageFade: true, enterFade: true, namePlace: 'below' },
-  発話者のみ: { size: 80, motion: 'bounce', silent: 'hide', enterFade: true },
+  発話者のみ: { size: 80, motion: 'bounce', visible: 'speaking', enterFade: true },
   コンパクト: { size: 32, gap: 4, nameStyle: 'outline', nameSize: 12 },
 };
 

@@ -550,7 +550,7 @@ test('名前をアイコンの中や縁に重ねられる', { skip }, async () =
   await click(await center(`document.querySelector('#tab-people')`));
 });
 
-test('話していない人を半透明にでき、「最新の発話者のみ」では最後に話し始めた1人だけを出す', { skip }, async () => {
+test('話していない人を半透明にでき、表示する人を「最新の発話者のみ」にすると最後に話し始めた1人だけを出す', { skip }, async () => {
   const mode = (text) => `[...document.querySelectorAll('#lookMode label')].find((l) => l.textContent === ${JSON.stringify(text)})`;
   const silent = (text) => `[...document.querySelectorAll('#lookFields label')].find((l) => l.textContent.trim() === ${JSON.stringify(text)})`;
   const names = () => page.read(`[...${PREVIEW}.contentDocument.querySelectorAll('li[data-userid]:not(.vo_leaving) .Voice_name__TALd9')].map((n) => n.textContent)`);
@@ -572,7 +572,8 @@ test('話していない人を半透明にでき、「最新の発話者のみ�
   await until(async () => (await page.read(`getComputedStyle(${PREVIEW_ROW('りんご')}).opacity`)) === '0.4', '半透明になる');
   await page.read(`${silent('最新の発話者のみ')}.scrollIntoView({ block: 'center' })`);
   await click(await center(silent('最新の発話者のみ')));
-  await until(() => page.read(`${PREVIEW}.contentDocument.body.classList.contains('vo_silent_latest')`), '最新の発話者のみになる');
+  await until(() => page.read(`${PREVIEW}.contentDocument.querySelectorAll('li[data-userid]:not(.vo_leaving)').length === 0`), '最新の発話者のみになる');
+  await until(async () => !(await page.read(`${silent('半透明')}.checkVisibility()`)), '話していない人の行は隠れる');
   await page.read(`scrollTo(0, 0)`);
   await click(await center(`document.querySelector('#tab-people')`));
 
@@ -588,7 +589,9 @@ test('話していない人を半透明にでき、「最新の発話者のみ�
 
   for (const name of everyone) await choose(name, '固定しない');
   await click(await center(`document.querySelector('#tab-design')`));
-  await page.read(`${silent('そのまま')}.scrollIntoView({ block: 'center' })`);
+  await page.read(`${silent('全員')}.scrollIntoView({ block: 'center' })`);
+  await click(await center(silent('全員')));
+  await until(() => page.read(`${silent('そのまま')}.checkVisibility()`), '話していない人の行が出る');
   await click(await center(silent('そのまま')));
   await until(() => page.read(`${PREVIEW}.contentDocument.body.classList.contains('vo_silent_show')`), 'そのままに戻す');
   await page.read(`scrollTo(0, 0)`);
