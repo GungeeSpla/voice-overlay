@@ -160,10 +160,10 @@ function updateNameRing(row, member, look) {
   row.ringKey = key;
   row.ring?.remove();
   const size = look.size * look.scale;
-  const fontSize = look.nameSize * look.scale;
+  const fontSize = Math.min(look.nameSize * look.scale, size * 0.2 * 0.6); // 帯からはみ出さない大きさまで
   const center = size / 2;
-  // 帯の外側を枠にぴったり合わせる。radius は帯の中心 (文字の中心) が通る円
-  const thickness = Math.min(size * 0.3, fontSize * 1.9);
+  // 帯の太さはアイコンの大きさの20%で固定し、外側を枠にぴったり合わせる。radius は帯の中心 (文字の中心) が通る円
+  const thickness = size * 0.2;
   const radius = center - thickness / 2;
   const id = `vo_ring_${member.id}`;
   const svg = document.createElementNS(SVG, 'svg');
