@@ -608,7 +608,7 @@ const LOOK_GROUPS = {
   ],
   名前: [
     ['名前の表示', [{ key: 'names', toggle: true }]],
-    ['配置', [{ key: 'namePlace', choices: { right: '横', below: '縦', inside: '帯', around: 'アイコンに沿う' } }], (look) => look.names, '「アイコンに沿う」は、画像の形が丸のときだけ使えます。'],
+    ['配置', [{ key: 'namePlace', choices: { right: '横', below: '縦', inside: '帯', around: '円弧' } }], (look) => look.names, '「円弧」は、画像の形が丸のときだけ使えます。'],
     ['スタイル', [{ key: 'nameStyle', choices: { rounded: '角丸背景', capsule: 'カプセル型背景', outline: '縁取り', text: '文字のみ' } }], (look) => look.names],
     // アイコンに重ねるときは、帯ごと大きさを変えるので % で指定する
     ['文字', [
