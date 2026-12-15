@@ -177,6 +177,8 @@
   #lookFields > .group-title { margin: 36px 0 14px; color: var(--text); font-size: 15px; font-weight: 700; }
   #lookFields { margin-top: 24px; }
   #lookFields > .group-title:first-child { margin-top: 0; }
+  #cssNote { margin: -12px 0 24px; }
+  #cssNote + .group-title { margin-top: 0; }
   .preset { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; }
   .preset button { padding: 6px 12px; border: 0; border-radius: 8px; background: none; }
   .preset button:hover { background: var(--accent-soft); }
@@ -270,6 +272,7 @@
       <div role="tabpanel" id="design" hidden>
         <div class="segment" id="lookMode" role="radiogroup" aria-label="デザイン"></div>
         <div id="lookFields">
+          <p class="sub hint" id="cssNote">OBSのブラウザソースのカスタムCSSは、ここでの設定より優先されます。StreamKit Overlay用のカスタムCSSを使っていた場合は、OBSで消してください。</p>
           <h3 class="group-title">プリセット</h3>
           <div id="presetArea">
             <div class="tiles" id="presets" role="group" aria-label="プリセット"></div>
