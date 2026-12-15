@@ -312,9 +312,10 @@ test('プレビューの背景を選べ、開き直しても覚えている', { 
   assert.match(await background(), /none rgb\(77, 90, 104\)/);
 });
 
-test('大きくてプレビューに収まらないときは、縮小した倍率を出す', { skip }, async () => {
-  const zoom = () => page.read(`document.querySelector('#previewZoom').hidden ? null : document.querySelector('#previewZoom').textContent`);
-  assert.equal(await zoom(), null);
+test('プレビューの大きさと倍率をいつも出し、収まらないときは縮小した倍率を出す', { skip }, async () => {
+  const zoom = () => page.read(`/・(\\d+)%$/.exec(document.querySelector('#previewZoom').textContent)?.[1] ?? null`);
+  assert.match(await page.read(`document.querySelector('#previewZoom').textContent`), /^\d+×\d+・100%$/);
+  assert.equal(await zoom(), '100');
   const mode = (text) => `[...document.querySelectorAll('#lookMode label')].find((l) => l.textContent === ${JSON.stringify(text)})`;
   await click(await center(`document.querySelector('#tab-design')`));
   await click(await center(mode('カスタマイズ')));
@@ -324,14 +325,13 @@ test('大きくてプレビューに収まらないときは、縮小した倍�
   await key('a', 'KeyA', 65, 2); // Ctrl+A
   await page.send('Input.insertText', { text: '800' });
   await key('Tab', 'Tab', 9); // 欄から離れると確定する
-  await until(zoom, '倍率が出る');
-  assert.match(await zoom(), /^\d+%に縮小$/);
+  await until(async () => Number(await zoom()) < 100, '縮小した倍率が出る');
   await click(await center(`document.querySelector('[aria-label="大きさの値"]')`));
   await key('a', 'KeyA', 65, 2);
   await page.send('Input.insertText', { text: '56' });
   await key('Tab', 'Tab', 9); // 欄から離れると確定する
   await click(await center(mode('標準')));
-  await until(async () => (await zoom()) === null, '倍率が消える');
+  await until(async () => (await zoom()) === '100', '倍率が100%に戻る');
   await click(await center(`document.querySelector('#tab-people')`));
 });
 

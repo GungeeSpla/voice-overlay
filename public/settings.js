@@ -973,13 +973,21 @@ $('clientForm').onsubmit = async (e) => {
 
 $('resetOrder').onclick = () => post('/api/order', { people: [] });
 
+// プレビューの大きさと表示倍率を、見出しの横にいつも出す
+let previewZoom = 1;
+function showPreviewSize() {
+  const { clientWidth: width, clientHeight: height } = $('preview');
+  $('previewZoom').textContent = `${width}×${height}・${Math.round(previewZoom * 100)}%`;
+}
+new ResizeObserver(showPreviewSize).observe($('preview'));
+
 // プレビューでクリックした人の編集欄を開き、右クリックでメニューを出す。ドラッグで並べ替える
 addEventListener('message', (e) => {
   if (e.origin !== location.origin) return;
-  // 大きな立ち絵などで見本を縮めているときは、その倍率を見出しの横に出す
+  // 大きな立ち絵などで見本を縮めているときの倍率を受け取る
   if (e.data?.type === 'zoom' && typeof e.data.value === 'number') {
-    $('previewZoom').hidden = e.data.value >= 1;
-    $('previewZoom').textContent = `${Math.round(e.data.value * 100)}%に縮小`;
+    previewZoom = e.data.value;
+    showPreviewSize();
     return;
   }
   if (!state?.people.some((p) => p.id === e.data?.id)) return;
