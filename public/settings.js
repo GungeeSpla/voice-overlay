@@ -555,6 +555,12 @@ const FIGURES = {
     bounce: `${person(20, 13, 11)}<ellipse cx="20" cy="35" rx="9" ry="2.5" opacity=".4"/>`,
     zoom: `${person(20, 20, 11)}<path d="M3 3h8L3 11zM37 3v8L29 3zM3 37v-8l8 8zM37 37h-8l8-8z" opacity=".4"/>`,
   },
+  // 名前の帯を主役にして、アイコンは薄く描く
+  namePlace: {
+    side: `<circle cx="11" cy="20" r="8" opacity=".4"/><rect x="21" y="16.5" width="16" height="7" rx="2"/>`,
+    inside: `<circle cx="20" cy="20" r="16" opacity=".4"/><rect x="9" y="24" width="22" height="7" rx="2"/>`,
+    around: `<circle cx="20" cy="20" r="16" opacity=".4"/><path d="M6.14 28.0A16 16 0 0 0 33.86 28.0L29.09 25.25A10.5 10.5 0 0 1 10.91 25.25Z"/>`,
+  },
 };
 
 function figure(key, value) {
@@ -598,11 +604,12 @@ const LOOK_GROUPS = {
   ],
   名前: [
     ['名前の表示', [{ key: 'names', toggle: true }]],
+    ['配置', [{ key: 'namePlace', choices: { side: '横', inside: 'アイコンの中', around: 'アイコンに沿う' } }], (look) => look.names, '「アイコンに沿う」は、画像の形が丸のときだけ使えます。'],
     ['スタイル', [{ key: 'nameStyle', choices: { rounded: '角丸背景', capsule: 'カプセル型背景', outline: '縁取り', text: '文字のみ' } }], (look) => look.names],
     ['文字', [{ key: 'nameColor', color: true }, { key: 'nameSize', min: 8, max: 60, unit: 'px' }], (look) => look.names],
     ['背景・縁取り', [{ key: 'nameBackColor', color: true }, { key: 'nameBackOpacity', min: 0, max: 100, unit: '%' }], (look) => look.names && look.nameStyle !== 'text'],
-    ['位置（左右）', [{ key: 'nameX', min: -200, max: 200, unit: 'px' }], (look) => look.names],
-    ['位置（上下）', [{ key: 'nameY', min: -200, max: 200, unit: 'px' }], (look) => look.names],
+    ['位置（左右）', [{ key: 'nameX', min: -200, max: 200, unit: 'px' }], (look) => look.names && !(look.namePlace === 'around' && look.shape === 'circle')],
+    ['位置（上下）', [{ key: 'nameY', min: -200, max: 200, unit: 'px' }], (look) => look.names && !(look.namePlace === 'around' && look.shape === 'circle')],
   ],
 };
 

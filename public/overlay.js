@@ -159,6 +159,81 @@ function updateMuteIcon(row, member, look) {
   row.img.after(row.muteIcon);
 }
 
+// 名前を丸いアイコンの縁に沿わせる。下半分の弧に、左から右へ読めるように並べる
+const SVG = 'http://www.w3.org/2000/svg';
+const placeOf = (look) => (look.namePlace === 'around' && look.shape !== 'circle' ? 'inside' : look.namePlace);
+
+function updateNameRing(row, member, look) {
+  const around = row.name && look?.names && placeOf(look) === 'around'; // URL で名前を隠しているときは出さない
+  if (!around) {
+    row.ring?.remove();
+    row.ring = null;
+    row.ringKey = null;
+    return;
+  }
+  const key = [member.id, member.name, look.size, look.scale, look.nameSize, look.nameStyle].join('\n');
+  if (row.ringKey === key) return;
+  row.ringKey = key;
+  row.ring?.remove();
+  const size = look.size * look.scale;
+  const fontSize = look.nameSize * look.scale;
+  const center = size / 2;
+  // 文字の帯の中心が通る円。帯の外側がちょうど枠に収まる
+  const radius = Math.max(size / 4, center - fontSize * 0.8);
+  const id = `vo_ring_${member.id}`;
+  const svg = document.createElementNS(SVG, 'svg');
+  svg.setAttribute('class', 'vo_name_ring');
+  svg.setAttribute('viewBox', `0 0 ${size} ${size}`);
+  svg.setAttribute('aria-hidden', 'true');
+  const guide = document.createElementNS(SVG, 'path');
+  guide.id = id;
+  guide.setAttribute('d', `M ${center - radius} ${center} A ${radius} ${radius} 0 0 0 ${center + radius} ${center}`);
+  guide.setAttribute('fill', 'none');
+  const back = document.createElementNS(SVG, 'path');
+  back.setAttribute('class', 'vo_ring_back');
+  back.setAttribute('stroke-width', fontSize * 1.5);
+  back.setAttribute('stroke-linecap', look.nameStyle === 'capsule' ? 'round' : 'butt');
+  if (look.nameStyle === 'outline' || look.nameStyle === 'text') back.setAttribute('display', 'none');
+  const text = document.createElementNS(SVG, 'text');
+  text.setAttribute('font-size', fontSize);
+  text.setAttribute('dominant-baseline', 'central');
+  text.setAttribute('stroke-width', 4 * look.scale);
+  const path = document.createElementNS(SVG, 'textPath');
+  path.setAttribute('href', `#${id}`);
+  path.setAttribute('startOffset', '50%');
+  path.setAttribute('text-anchor', 'middle');
+  path.textContent = member.name;
+  text.append(path);
+  svg.append(guide, back, text);
+  row.ring = svg;
+  row.ringSize = { center, radius, fontSize };
+  row.img.after(svg);
+  layoutRing(row);
+}
+
+/** 文字の長さに合わせて背景の帯を描く。長すぎる名前は、下半分に収まるように小さくする */
+function layoutRing(row) {
+  const { center, radius, fontSize } = row.ringSize;
+  const path = row.ring.querySelector('textPath');
+  const text = row.ring.querySelector('text');
+  text.setAttribute('font-size', fontSize);
+  const max = Math.PI * radius * 0.85;
+  let length = text.getComputedTextLength();
+  if (length > max) {
+    text.setAttribute('font-size', (fontSize * max) / length); // 字の形を崩さないように、詰めずに小さくする
+    length = max;
+  }
+  const angle = Math.min(Math.PI, (length + fontSize) / radius);
+  const point = (a) => `${center + radius * Math.cos(a)} ${center + radius * Math.sin(a)}`;
+  row.ring.querySelector('.vo_ring_back').setAttribute('d',
+    `M ${point(Math.PI / 2 + angle / 2)} A ${radius} ${radius} 0 0 0 ${point(Math.PI / 2 - angle / 2)}`);
+}
+
+// 字体が後から読み込まれると文字の長さが変わるので、測り直す
+document.fonts.addEventListener('loadingdone', () => {
+  for (const row of rows.values()) if (row.ring) layoutRing(row);
+});
+
 const FADE = 200;
 const MOVE = 300;
 
@@ -209,6 +284,7 @@ function updateRow(row, member, look) {
   setAttribute(img, 'src', src);
   setAttribute(img, 'alt', '');
   updateMuteIcon(row, member, look);
+  updateNameRing(row, member, look);
   if (!name) return;
   if (name.textContent !== member.name) name.textContent = member.name;
   // 「見た目」を使うときは、要素に直接書くと CSS が負けるので書かない
@@ -238,6 +314,7 @@ function applyLook(look) {
     look.imageFade && 'vo_image_fade',
     look.enterFade && 'vo_enter_fade',
     `vo_name_${look.names ? look.nameStyle : 'none'}`,
+    look.names && `vo_place_${placeOf(look)}`,
   ));
   const variables = {
     scale: look.scale,

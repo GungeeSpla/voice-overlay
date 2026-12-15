@@ -101,6 +101,20 @@ body { background-color: initial; font-family: var(--font-primary), sans-serif; 
 :where(.vo_name_capsule) .Voice_name__TALd9 { border-radius: 999px; padding: .2em .8em; }
 :where(.vo_name_outline) .Voice_name__TALd9 { background: none; text-shadow: var(--vo-line) 0 var(--vo-name-back), calc(0px - var(--vo-line)) 0 var(--vo-name-back), 0 var(--vo-line) var(--vo-name-back), 0 calc(0px - var(--vo-line)) var(--vo-name-back), calc(var(--vo-line) * .7) calc(var(--vo-line) * .7) var(--vo-name-back), calc(var(--vo-line) * -.7) calc(var(--vo-line) * .7) var(--vo-name-back), calc(var(--vo-line) * .7) calc(var(--vo-line) * -.7) var(--vo-name-back), calc(var(--vo-line) * -.7) calc(var(--vo-line) * -.7) var(--vo-name-back); }
 :where(.vo_name_text) .Voice_name__TALd9 { background: none; }
+
+/* 名前をアイコンに重ねる。名前を流れから外すので、li の大きさは画像と同じになる */
+:where(.vo_place_inside, .vo_place_around) .Voice_voiceState__OCoZh { position: relative; }
+:where(.vo_place_inside) .Voice_user__8fGwX { bottom: 8%; box-sizing: border-box; left: 0; padding: 0 8%; position: absolute; right: 0; text-align: center; }
+:where(.vo_place_inside) .Voice_name__TALd9 { box-sizing: border-box; max-width: 100%; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
+/* 縁に沿わせるときは、overlay.js が作る SVG で描く */
+:where(.vo_place_around) .Voice_user__8fGwX { display: none; }
+.vo_name_ring { height: var(--vo-size); left: 0; overflow: visible; pointer-events: none; position: absolute; top: 0; width: var(--vo-size); }
+.vo_name_ring text { fill: var(--vo-name-color); font-family: var(--font-primary); font-weight: 600; }
+.vo_name_ring .vo_ring_back { fill: none; stroke: var(--vo-name-back); }
+:where(.vo_name_outline) .vo_name_ring text { paint-order: stroke; stroke: var(--vo-name-back); stroke-linejoin: round; }
+/* ぴょこぴょこでは、重ねた名前も画像と一緒に動かす。名前の位置の指定 (transform) と重なるので translate で動かす */
+:where(.vo_motion_bounce.vo_place_inside .vo_moving) .Voice_user__8fGwX, :where(.vo_motion_bounce.vo_place_around .vo_moving) .vo_name_ring { animation: vo-bounce-along var(--vo-speed) ease-in-out infinite; }
+@keyframes vo-bounce-along { 50% { translate: 0 min(calc(-8px * var(--vo-scale)), calc(var(--vo-size) * -.06)); } }
 :where(.vo_name_none) .Voice_user__8fGwX { display: none; }
 </style>
 <script type="module" src="/overlay.js"></script>

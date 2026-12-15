@@ -499,6 +499,41 @@ test('動きのズームは、話している間だけ枠の中で拡大率を�
   await click(await center(`document.querySelector('#tab-people')`));
 });
 
+test('名前をアイコンの中や縁に重ねられる', { skip }, async () => {
+  const mode = (text) => `[...document.querySelectorAll('#lookMode label')].find((l) => l.textContent === ${JSON.stringify(text)})`;
+  const place = (text) => `[...document.querySelectorAll('#lookFields label')].find((l) => l.textContent.trim() === ${JSON.stringify(text)})`;
+  // 縁に沿わせると li の文字に名前が2回入るので、名前の要素で探す
+  const row = `[...${PREVIEW}.contentDocument.querySelectorAll('li[data-userid]')].find((l) => l.querySelector('.Voice_name__TALd9').textContent === 'りんご')`;
+  const choose = async (text) => {
+    await page.read(`${place(text)}.scrollIntoView({ block: 'center' })`);
+    await click(await center(place(text)));
+  };
+  await click(await center(`document.querySelector('#tab-design')`));
+  await click(await center(mode('カスタマイズ')));
+  await until(() => page.read(`!document.querySelector('#lookFields').hidden`), 'カスタマイズの項目が出る');
+
+  // アイコンの中: 名前が画像の枠の中に収まる
+  await choose('アイコンの中');
+  await until(() => page.read(`${PREVIEW}.contentDocument.body.classList.contains('vo_place_inside')`), 'アイコンの中になる');
+  assert.ok(await page.read(`(() => {
+    const img = ${row}.querySelector('img').getBoundingClientRect();
+    const name = ${row}.querySelector('.Voice_name__TALd9').getBoundingClientRect();
+    return name.left >= img.left && name.right <= img.right && name.top >= img.top && name.bottom <= img.bottom;
+  })()`), '名前が画像の中にある');
+
+  // アイコンに沿う: 名前を SVG の弧に沿わせ、元の名前は隠す
+  await choose('アイコンに沿う');
+  await until(() => page.read(`${row}.querySelector('.vo_name_ring textPath')?.textContent === 'りんご'`), '縁に沿った名前が出る');
+  assert.equal(await page.read(`getComputedStyle(${row}.querySelector('.Voice_user__8fGwX')).display`), 'none');
+  assert.equal(await page.read(`[...document.querySelectorAll('.fields > *')].some((e) => e.textContent === '位置（上下）' && e.offsetParent)`), false, '位置の項目は使えないので隠す');
+
+  await choose('横');
+  await until(() => page.read(`!${row}.querySelector('.vo_name_ring')`), '横に戻す');
+  await page.read(`scrollTo(0, 0)`);
+  await click(await center(mode('標準')));
+  await click(await center(`document.querySelector('#tab-people')`));
+});
+
 test('ページで例外が起きていない', { skip }, () => {
   assert.deepEqual(page.errors, []);
 });

@@ -19,6 +19,7 @@ export const DEFAULT_LOOK = {
   enterFade: false, // 入退室のとき、現れ方・消え方とほかの人の移動を滑らかにする
   muteIcon: false,
   names: true,
+  namePlace: 'side', // side (アイコンの横) | inside (アイコンの中に横書き) | around (丸いアイコンの縁に沿わせる)
   nameStyle: 'rounded', // rounded | capsule | outline | text
   nameColor: '#ffffff',
   nameBackColor: '#1e2124', // 背景か縁取りの色
@@ -52,6 +53,7 @@ export const LOOK_VALIDATORS = {
   enterFade: isBoolean,
   muteIcon: isBoolean,
   names: isBoolean,
+  namePlace: oneOf('side', 'inside', 'around'),
   nameStyle: oneOf('rounded', 'capsule', 'outline', 'text'),
   nameColor: isColor,
   nameBackColor: isColor,
