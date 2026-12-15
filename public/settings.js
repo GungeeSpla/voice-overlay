@@ -559,8 +559,8 @@ const FIGURES = {
   namePlace: {
     right: `<circle cx="11" cy="20" r="8" opacity=".4"/><rect x="21" y="16.5" width="16" height="7" rx="2"/>`,
     below: `<circle cx="20" cy="14" r="8" opacity=".4"/><rect x="11" y="26" width="18" height="7" rx="2"/>`,
-    inside: `<circle cx="20" cy="20" r="16" opacity=".4"/><rect x="9" y="24" width="22" height="7" rx="2"/>`,
-    around: `<circle cx="20" cy="20" r="16" opacity=".4"/><path d="M6.14 28.0A16 16 0 0 0 33.86 28.0L29.09 25.25A10.5 10.5 0 0 1 10.91 25.25Z"/>`,
+    inside: `<circle cx="20" cy="20" r="16" opacity=".4"/><path d="M5.61 27A16 16 0 0 0 34.39 27Z"/>`,
+    around: `<circle cx="20" cy="20" r="16" opacity=".4"/><path d="M6.89 29.18A16 16 0 0 0 33.11 29.18L28.19 25.74A10 10 0 0 1 11.81 25.74Z"/>`,
   },
 };
 
@@ -608,7 +608,7 @@ const LOOK_GROUPS = {
   ],
   名前: [
     ['名前の表示', [{ key: 'names', toggle: true }]],
-    ['配置', [{ key: 'namePlace', choices: { right: '横', below: '縦', inside: 'アイコンの中', around: 'アイコンに沿う' } }], (look) => look.names, '「アイコンに沿う」は、画像の形が丸のときだけ使えます。'],
+    ['配置', [{ key: 'namePlace', choices: { right: '横', below: '縦', inside: '帯', around: 'アイコンに沿う' } }], (look) => look.names, '「アイコンに沿う」は、画像の形が丸のときだけ使えます。'],
     ['スタイル', [{ key: 'nameStyle', choices: { rounded: '角丸背景', capsule: 'カプセル型背景', outline: '縁取り', text: '文字のみ' } }], (look) => look.names],
     // アイコンに重ねるときは、帯ごと大きさを変えるので % で指定する
     ['文字', [

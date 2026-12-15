@@ -105,7 +105,7 @@ body { background-color: initial; font-family: var(--font-primary), sans-serif; 
 
 /* 名前をアイコンに重ねる。名前を流れから外すので、li の大きさは画像と同じになる */
 :where(.vo_place_inside, .vo_place_around) .Voice_voiceState__OCoZh { position: relative; }
-/* アイコンの中: 名前の欄を画像と同じ大きさにして画像の形で切り抜き、その下端に横いっぱいの帯を置く。丸なら円の下の部分が帯になる */
+/* 帯 (inside): 名前の欄を画像と同じ大きさにして画像の形で切り抜き、その下端に横いっぱいの帯を置く。丸なら円の下の部分が帯になる */
 :where(.vo_place_inside) .Voice_user__8fGwX { display: flex; flex-direction: column; inset: 0; justify-content: flex-end; padding: 0; position: absolute; transform: none; }
 :where(.vo_place_inside.vo_shape_circle, .vo_place_inside.vo_shape_standing li:not(.vo_has_image)) .Voice_user__8fGwX { clip-path: circle(50%); }
 :where(.vo_place_inside.vo_shape_rounded) .Voice_user__8fGwX { clip-path: inset(0 round 18%); }

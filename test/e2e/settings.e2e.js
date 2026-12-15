@@ -512,9 +512,9 @@ test('名前をアイコンの中や縁に重ねられる', { skip }, async () =
   await click(await center(mode('カスタマイズ')));
   await until(() => page.read(`!document.querySelector('#lookFields').hidden`), 'カスタマイズの項目が出る');
 
-  // アイコンの中: 名前が画像の枠の中に収まる
-  await choose('アイコンの中');
-  await until(() => page.read(`${PREVIEW}.contentDocument.body.classList.contains('vo_place_inside')`), 'アイコンの中になる');
+  // 帯: 名前が画像の枠の中に収まる
+  await choose('帯');
+  await until(() => page.read(`${PREVIEW}.contentDocument.body.classList.contains('vo_place_inside')`), '帯になる');
   assert.ok(await page.read(`(() => {
     const img = ${row}.querySelector('img').getBoundingClientRect();
     const name = ${row}.querySelector('.Voice_name__TALd9').getBoundingClientRect();
