@@ -42,6 +42,10 @@ function radioGroup(root, { name, choices, className = '', content = (value, tex
   return (value) => { for (const input of inputs) input.checked = input.value === value; };
 }
 
+// マウスで操作している間は、フォーカスの枠を出さない (CSS の .pointer)
+document.addEventListener('pointerdown', () => document.documentElement.classList.add('pointer'), true);
+document.addEventListener('keydown', () => document.documentElement.classList.remove('pointer'), true);
+
 // ---- タブ ----
 
 const TABS = {
@@ -485,16 +489,17 @@ function renderPeople() {
 
 // ---- デザイン ----
 
-// 選択肢の図。40 x 40
+// 選択肢の図。40 x 40。主役は塗り、脇役は薄い塗りで描き、線は使わない
 const person = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}"/>`;
-const bar = (x, y, w) => `<rect x="${x}" y="${y}" width="${w}" height="5" rx="2" opacity=".5"/>`;
+const bar = (x, y, w, h = 5) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${h / 2}" opacity=".4"/>`;
 const FIGURES = {
   direction: {
-    column: [8, 20, 32].map((y) => person(10, y, 5) + bar(18, y - 2.5, 16)).join(''),
-    row: [7, 20, 33].map((x) => person(x, 15, 5) + bar(x - 5, 24, 10)).join(''),
+    column: [8, 20, 32].map((y) => person(10, y, 5) + bar(18, y - 2.5, 18)).join(''),
+    row: [7, 20, 33].map((x) => person(x, 16, 5) + bar(x - 5, 25, 10)).join(''),
   },
-  align: Object.fromEntries(Object.entries({ top: 9, center: 15, bottom: 21 }).map(([value, y]) => [value,
-    `<rect x="8" y="2" width="24" height="36" rx="3" fill="none" stroke="currentColor" stroke-width="2" opacity=".5"/>${[0, 5, 10].map((dy) => person(20, y + dy, 2)).join('')}`])),
+  // 小さく出すので、枠と中身の帯だけで描く
+  align: Object.fromEntries(Object.entries({ top: 7, center: 15, bottom: 23 }).map(([value, y]) => [value,
+    `<rect x="3" y="3" width="34" height="34" rx="7" opacity=".3"/><rect x="10" y="${y}" width="20" height="10" rx="3"/>`])),
   shape: {
     circle: person(20, 20, 14),
     rounded: '<rect x="6" y="6" width="28" height="28" rx="7"/>',
@@ -504,8 +509,8 @@ const FIGURES = {
   },
   motion: {
     none: person(20, 20, 11),
-    blink: '<circle cx="20" cy="20" r="10" opacity=".35"/><path d="M20 2v4M20 34v4M2 20h4M34 20h4M7.3 7.3l2.8 2.8M29.9 29.9l2.8 2.8M7.3 32.7l2.8-2.8M29.9 10.1l2.8-2.8" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>',
-    bounce: `${person(20, 14, 11)}<ellipse cx="20" cy="35" rx="9" ry="2.5" opacity=".4"/>`,
+    blink: `<circle cx="20" cy="20" r="17" opacity=".25"/>${person(20, 20, 11)}`,
+    bounce: `${person(20, 13, 11)}<ellipse cx="20" cy="35" rx="9" ry="2.5" opacity=".4"/>`,
   },
 };
 
@@ -520,8 +525,8 @@ function figure(key, value) {
 // [見出し, 部品, 出す条件]。今の設定で意味のある項目だけを出す
 const LOOK_GROUPS = {
   レイアウト: [
-    ['並び', [{ key: 'direction', choices: { column: '縦並び', row: '横並び' } }]],
-    ['縦の位置', [{ key: 'align', choices: { top: '上', center: '中央', bottom: '下' } }]],
+    ['並び', [{ key: 'direction', choices: { column: '縦並び', row: '横並び' }, small: true }]],
+    ['縦の位置', [{ key: 'align', choices: { top: '上', center: '中央', bottom: '下' }, small: true }]],
     ['画像の形', [{ key: 'shape', choices: { circle: '丸', rounded: '角丸四角', square: '四角', tall: '縦長', standing: '立ち絵' } }]],
     ['大きさ', [{ key: 'size', min: 20, max: 800, unit: 'px' }]],
     ['間隔', [{ key: 'gap', min: 0, max: 100, unit: 'px' }]],
@@ -530,11 +535,18 @@ const LOOK_GROUPS = {
   発話中の表示: [
     ['動き', [{ key: 'motion', choices: { none: 'なし', blink: '点滅', bounce: 'ぴょこぴょこ' } }]],
     ['動きの速さ', [{ key: 'speed', min: 0.2, max: 2, step: 0.1, unit: '秒' }], (look) => look.motion !== 'none'],
-    ['縁取り', [{ key: 'outline', toggle: true }]],
-    ['光らせる', [{ key: 'glow', toggle: true }]],
-    ['縁取り・光の色', [{ key: 'outlineColor', color: true }], (look) => look.outline || look.glow],
-    ['口パク', [{ key: 'lipSync', toggle: true }]],
-    ['画像のフェード', [{ key: 'imageFade', toggle: true }], (look) => !look.lipSync],
+    ['縁取り・光', [
+      { key: 'outline', toggle: '縁取り' },
+      { key: 'glow', toggle: '光らせる' },
+      { key: 'outlineColor', color: true, when: (look) => look.outline || look.glow },
+    ]],
+    // 口パクとフェードは同時に使えないので、1つの選択肢にする
+    ['発話中の画像', [{
+      key: 'imageSwitch',
+      choices: { cut: 'すぐ切り替え', fade: 'フェード', lipSync: '口パク' },
+      read: (look) => (look.lipSync ? 'lipSync' : look.imageFade ? 'fade' : 'cut'),
+      write: (value) => ({ lipSync: value === 'lipSync', imageFade: value === 'fade' }),
+    }], undefined, '発話中の画像を設定したユーザーに使われます。'],
     ['ほかの人', [{ key: 'silent', choices: { show: 'そのまま', dim: '暗くする', hide: '非表示' } }]],
   ],
   'ミュート・入退室': [
@@ -563,31 +575,57 @@ function editLook(patch) {
   }, 80);
 }
 
-function createLookControl(title, { key, choices, toggle, color, min, max, step = 1, unit }) {
-  const onSelect = (value) => editLook({ [key]: value });
+/** 大きな図の選択肢 (tile) は、見た目の違いを図で伝えたい項目だけに使う。small は図を小さくして横に並べる */
+function createLookControl(title, { key, choices, small, write, toggle, color, min, max, step = 1, unit }) {
+  const onSelect = (value) => editLook(write ? write(value) : { [key]: value });
   if (choices) {
     const hasFigure = Object.hasOwn(FIGURES, key);
-    const root = element('div', { className: hasFigure ? 'tiles' : 'segment', role: 'radiogroup', ariaLabel: title });
+    const tile = hasFigure && !small;
+    const root = element('div', { className: tile ? 'tiles' : 'segment', role: 'radiogroup', ariaLabel: title });
     const update = radioGroup(root, {
       name: key,
       choices,
       onSelect,
-      className: hasFigure ? 'tile' : '',
+      className: tile ? 'tile' : '',
       content: (value, text) => (hasFigure ? [figure(key, value), text] : [text]),
     });
     return { root, update };
   }
   if (toggle) {
-    const input = element('input', { type: 'checkbox', ariaLabel: title, onchange: () => onSelect(input.checked) });
-    return { root: element('span', { className: 'switch' }, input), update: (value) => { input.checked = value; } };
+    const input = element('input', { type: 'checkbox', ariaLabel: toggle === true ? title : toggle, onchange: () => onSelect(input.checked) });
+    const root = element('label', { className: 'switch' }, input, toggle === true ? '' : toggle);
+    return { root, update: (value) => { input.checked = value; } };
   }
   if (color) {
-    const input = element('input', { type: 'color', ariaLabel: `${title}の色`, oninput: () => onSelect(input.value) });
-    return { root: input, update: (value) => { if (document.activeElement !== input) input.value = value; } };
+    // ブラウザの色の部品は見た目をそろえられないので、透明にして色見本と色コードの上に重ねる
+    const swatch = element('span', { className: 'swatch' });
+    const code = element('span', { className: 'code' });
+    const input = element('input', { type: 'color', ariaLabel: `${title}の色`, oninput: () => { show(input.value); onSelect(input.value); } });
+    const show = (value) => {
+      swatch.style.background = value;
+      code.textContent = value.toUpperCase();
+    };
+    return { root: element('label', { className: 'color' }, input, swatch, code), update: (value) => {
+      if (document.activeElement !== input) input.value = value;
+      show(input.value);
+    } };
   }
-  const output = element('output');
-  const show = () => { output.textContent = `${input.value}${unit}`; };
-  const input = element('input', {
+  // つまみと数値の欄は、どちらを動かしてももう一方が追いつく
+  const number = element('input', {
+    type: 'number',
+    min,
+    max,
+    step,
+    ariaLabel: `${title}の値`,
+    onchange: () => {
+      const value = Math.min(max, Math.max(min, Math.round(number.valueAsNumber / step) * step));
+      if (Number.isNaN(value)) return show();
+      range.value = value;
+      show();
+      onSelect(range.valueAsNumber);
+    },
+  });
+  const range = element('input', {
     type: 'range',
     min,
     max,
@@ -595,11 +633,16 @@ function createLookControl(title, { key, choices, toggle, color, min, max, step 
     ariaLabel: title,
     oninput: () => {
       show();
-      onSelect(input.valueAsNumber);
+      onSelect(range.valueAsNumber);
     },
   });
-  return { root: element('div', { className: 'slider' }, input, output), update: (value) => {
-    if (document.activeElement !== input) input.value = value;
+  const show = () => {
+    number.value = range.value;
+    range.style.setProperty('--fill', `${((range.valueAsNumber - min) / (max - min)) * 100}%`);
+  };
+  const root = element('div', { className: 'slider' }, range, element('span', { className: 'number' }, number, element('span', { text: unit })));
+  return { root, update: (value) => {
+    if (document.activeElement !== range && document.activeElement !== number) range.value = value;
     show();
   } };
 }
@@ -607,14 +650,14 @@ function createLookControl(title, { key, choices, toggle, color, min, max, step 
 const lookUpdates = [];
 for (const [groupTitle, rows] of Object.entries(LOOK_GROUPS)) {
   const fields = element('div', { className: 'fields' });
-  for (const [title, controls, when = () => true] of rows) {
+  for (const [title, controls, when = () => true, hint] of rows) {
     const label = element('span', { text: title });
     const content = element('div', { className: 'row' });
     for (const control of controls) {
       const { root, update } = createLookControl(title, control);
       content.append(root);
       lookUpdates.push((look) => {
-        update(look[control.key]);
+        update(control.read ? control.read(look) : look[control.key]);
         if (control.when) root.hidden = !control.when(look);
       });
     }
@@ -622,6 +665,7 @@ for (const [groupTitle, rows] of Object.entries(LOOK_GROUPS)) {
       label.hidden = !when(look);
       content.hidden = label.hidden;
     });
+    if (hint) content.append(element('p', { className: 'sub hint', text: hint }));
     fields.append(label, content);
   }
   $('lookFields').append(element('h3', { className: 'group-title', text: groupTitle }), fields);
