@@ -250,6 +250,7 @@ function createEditor(id) {
   const right = element('button', { className: 'button', ariaLabel: '後ろへ', onclick: () => move(person.order + 1) }, icon('chevron-right'));
   const unpin = element('button', { className: 'button', text: '固定を解除', onclick: () => move(null) });
   const speakFor = element('select', { ariaLabel: '発話の連動', onchange: () => editPerson(person, { speakFor: speakFor.value }) });
+  const speakHint = element('p', { className: 'sub hint' });
   const copy = element('button', {
     className: 'button',
     onclick: () => copyText(copy, `${location.origin}/?only=${id}`),
@@ -262,12 +263,13 @@ function createEditor(id) {
       element('span', { text: '画像' }), element('div', { className: 'slots' }, ...slots.map((s) => s.root)),
       element('span', { text: '並び順' }), element('div', { className: 'row' }, pin, left, right, unpin),
       element('span', { text: '発話の連動' }), element('div', {},
-        speakFor, element('p', { className: 'sub hint', text: 'このユーザーが話している間、選んだユーザーを発話中として表示します。読み上げbotに使います。' })),
+        speakFor, speakHint),
       element('span', { text: '個別表示' }), element('div', {}, copy)));
 
   return { id, root, update(next) {
     person = next;
     title.textContent = person.label;
+    speakHint.textContent = `${person.label}が話している間、選んだユーザーが話しているように表示します。読み上げbotの声を、聞き専の人の声として見せたいときに使います。`;
     name.placeholder = person.label;
     if (document.activeElement !== name) name.value = person.name;
     for (const slot of slots) slot.update();
