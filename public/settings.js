@@ -427,7 +427,7 @@ function createEditor(id) {
   const root = element('div', { className: 'editor' },
     element('div', { className: 'editor-head' }, title, close),
     element('div', { className: 'fields' },
-      element('span', { text: '表示' }), element('label', { className: 'check' }, shown, 'オーバーレイに表示する'),
+      element('span', { text: '表示' }), element('label', { className: 'switch' }, shown, 'オーバーレイに表示する'),
       element('span', { text: '表示名' }), name,
       element('span', { text: '画像' }), element('div', { className: 'slots' }, ...slots.map((s) => s.root)),
       element('span', { text: '並び順' }), element('div', { className: 'row' }, left, right),

@@ -188,7 +188,7 @@ test('カードの右クリックでメニューが開き、移動できる', { 
   await resetOrder();
 });
 
-test('メニューから表示・非表示を切り替えられ、チェックボックスにも反映される', { skip }, async () => {
+test('メニューから表示・非表示を切り替えられ、設定欄のスイッチにも反映される', { skip }, async () => {
   await click(await center(CARD('りんご')), 'right');
   await click(await center(MENU_ITEM('表示しない')));
   await until(async () => !(await preview()).includes('りんご'), 'プレビューから消える');
@@ -197,8 +197,8 @@ test('メニューから表示・非表示を切り替えられ、チェック�
   await click(await center(CARD('りんご')), 'right');
   await click(await center(MENU_ITEM('設定を開く')));
   await until(() => page.read(`document.activeElement?.ariaLabel === '表示名'`), '表示名にフォーカス');
-  assert.equal(await page.read(`document.querySelector('.editor .check input').checked`), false);
-  await click(await center(`document.querySelector('.editor .check input')`));
+  assert.equal(await page.read(`document.querySelector('.editor .switch input').checked`), false);
+  await click(await center(`document.querySelector('.editor .switch input')`));
   await until(async () => (await preview()).includes('りんご'), 'プレビューに戻る');
   assert.equal(await page.read(`${CARD('りんご')}.querySelector('.eye').ariaPressed`), 'false');
   await click(await center(`document.querySelector('.editor [aria-label="閉じる"]')`));
