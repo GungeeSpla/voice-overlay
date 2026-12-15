@@ -884,7 +884,7 @@ function renderLook() {
   $('lookFields').hidden = !state.look.enabled;
   $('cssNote').textContent = state.look.enabled
     ? 'OBSのブラウザソースのカスタムCSSは、ここでの設定より優先されます。StreamKit Overlay用のカスタムCSSを使っていた場合は、OBSで消してください。'
-    : 'StreamKit Overlayと同じデザインで表示します。StreamKit Overlay用のカスタムCSSも、そのまま使えます。';
+    : 'StreamKit Overlayと同じデザインで表示します。StreamKit Overlay用のカスタムCSSがそのまま使えます。';
   for (const update of lookUpdates) update(state.look);
 }
 
