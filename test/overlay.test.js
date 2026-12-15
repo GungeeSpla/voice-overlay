@@ -333,6 +333,13 @@ test('人ごとの名前・画像・順番を変えられる', async (t) => {
   assert.equal(await post('/api/look', { scale: 5 }), 400);
   assert.equal(await post('/api/preset', { action: 'save', name: '' }), 400);
   assert.equal(await post('/api/preset', { action: 'delete', name: 'ない' }), 400);
+  assert.equal(await post('/api/look', { enabled: true, direction: 'row' }), 204);
+  assert.equal(await post('/api/preset', { action: 'save', name: '横 用' }), 204);
+  await post('/api/look', { enabled: false, direction: 'column' });
+  await until(() => overlay.data.look === null && overlay.data.presets['横 用']);
+  assert.deepEqual([overlay.data.presets['横 用'].enabled, overlay.data.presets['横 用'].direction], [true, 'row']);
+  assert.equal(await post('/api/preset', { action: 'delete', name: '横 用' }), 204);
+  await until(() => !overlay.data.presets['横 用']);
   for (const key of ['glow', 'imageFade', 'enterFade', 'muteIcon']) assert.equal(await post('/api/look', { [key]: 'on' }), 400);
   assert.equal(await post('/api/look', { outlineColor: 'red;}' }), 400);
   await post('/api/look', { enabled: true, shape: 'standing', size: 400 });

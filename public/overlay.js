@@ -36,10 +36,11 @@ function rgba(color, opacity) {
 }
 
 const options = readOptions(location.search);
-// StreamKit にない指定。only: その人だけを映す / preview: 設定画面の中の見本
+// StreamKit にない指定。only: その人だけを映す / preset: 保存したデザインで映す / preview: 設定画面の中の見本
 const params = new URLSearchParams(location.search);
 const only = params.get('only');
 const isPreview = params.has('preview');
+const preset = params.get('preset');
 
 const list = document.querySelector('ul');
 const rows = new Map();
@@ -280,12 +281,14 @@ function moveRows(before) {
 
 let state = { members: [], look: null };
 function update() {
-  render(isPreview ? previewState(state) : state);
+  // 消されたプリセットを指定しているときは、今のデザインで表示する
+  const shown = { ...state, look: state.presets?.[preset] ?? state.look };
+  render(isPreview ? previewState(shown) : shown);
   if (isPreview) fitPreview();
 }
 
-// 設定画面の見本。通話中ならその参加者、そうでなければ仮の参加者を出す。クリックで「話している」を切り替える
-const previewSpeaking = new Map();
+// 設定画面の見本。通話中ならその参加者、そうでなければ仮の参加者を出し、順番に話しているように見せる
+let speaker = 0;
 function previewState({ members, look }) {
   const sample = (id, name) => ({ id, name, avatar: null, discriminator: id, images: null, order: null });
   const people = members.length ? members : [sample('1', 'ユーザー 1'), sample('2', 'ユーザー 2'), sample('3', 'ユーザー 3')];
@@ -293,7 +296,7 @@ function previewState({ members, look }) {
   const showMute = look?.muteIcon && people.length > 1 && !people.some((m) => m.mute || m.self_mute || m.deaf || m.self_deaf);
   return {
     look,
-    members: people.map((member, i) => ({ ...member, ...(showMute && i === people.length - 1 && { self_mute: true }), speaking: previewSpeaking.get(member.id) ?? (member.speaking || i === 0) })),
+    members: people.map((member, i) => ({ ...member, ...(showMute && i === people.length - 1 && { self_mute: true }), speaking: member.speaking || i === speaker % people.length })),
   };
 }
 // 大きな立ち絵でも全体が見えるように縮める
@@ -308,11 +311,15 @@ function fitPreview() {
 }
 if (isPreview) {
   list.addEventListener('load', fitPreview, true); // 画像の大きさは読み込むまで分からない
+  setInterval(() => {
+    speaker += 1;
+    update();
+  }, 1500);
+  // クリックした人を設定画面で編集できるようにする。仮の参加者は編集できない
+  document.head.append(Object.assign(document.createElement('style'), { textContent: 'li[data-userid]:not([data-userid="1"],[data-userid="2"],[data-userid="3"]) { cursor: pointer; }' }));
   list.addEventListener('click', (e) => {
     const li = e.target.closest('li');
-    if (!li) return;
-    previewSpeaking.set(li.dataset.userid, !li.classList.contains('wrapper_speaking'));
-    update();
+    if (li && state.members.length) parent.postMessage({ type: 'edit', id: li.dataset.userid }, location.origin);
   });
 }
 

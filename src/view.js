@@ -1,4 +1,5 @@
 // 通話の状態と設定から、画面に出す内容を組み立てる
+import { DEFAULT_LOOK } from './look.js';
 const DM = { id: 'dm', name: 'DM・グループDM' };
 
 // 設定画面で出す名前。配信に映す名前は StreamKit に合わせるので、別に決めている
@@ -18,6 +19,8 @@ function imagesOf({ idle = '', speaking = '', muted = '' } = {}) {
 /** 配信に映すページに渡す内容 */
 export const overlayState = (sessions, settings) => ({
   look: settings.look.enabled ? settings.look : null,
+  // URL に ?preset=名前 を付けたページは、保存したプリセットのデザインで表示する
+  presets: Object.fromEntries(settings.presets.map(({ name, look }) => [name, { ...DEFAULT_LOOK, ...look, enabled: true }])),
   members: overlayMembers(sessions, settings),
 });
 

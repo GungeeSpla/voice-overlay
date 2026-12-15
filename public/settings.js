@@ -487,7 +487,16 @@ function applyPreset(look) {
 function presetButton(name, look, onDelete) {
   const root = element('span', { className: 'preset' }, element('button', { type: 'button', text: name, onclick: () => applyPreset(look) }));
   root.ariaCurrent = String(sameLook(state.look, look));
-  if (onDelete) root.append(element('button', { type: 'button', className: 'delete', ariaLabel: `${name}を削除`, onclick: onDelete }, icon('x')));
+  if (onDelete) {
+    const copy = element('button', {
+      type: 'button',
+      className: 'delete',
+      ariaLabel: `${name}で表示するURLをコピー`,
+      title: `${name}で表示するURLをコピー`,
+      onclick: () => copyText(copy, `${location.origin}/?preset=${encodeURIComponent(name)}`),
+    }, icon('link'));
+    root.append(copy, element('button', { type: 'button', className: 'delete', ariaLabel: `${name}を削除`, title: '削除', onclick: onDelete }, icon('x')));
+  }
   return root;
 }
 
@@ -585,6 +594,16 @@ $('clientForm').onsubmit = async (e) => {
   const ok = await post('/api/settings', { clientId: $('clientId').value.trim() });
   $('clientError').textContent = ok ? '' : 'Client IDは数字のみで入力してください。';
 };
+
+// プレビューでクリックした人の編集欄を開く
+addEventListener('message', (e) => {
+  if (e.origin !== location.origin || e.data?.type !== 'edit' || !state?.people.some((p) => p.id === e.data.id)) return;
+  selectTab('people');
+  if (editor?.id !== e.data.id) editor = createEditor(e.data.id);
+  renderPeople();
+  editor.root.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  editor.root.querySelector('input[type=text]').focus({ preventScroll: true });
+});
 
 const events = new EventSource('/settings/events');
 events.onmessage = (e) => {
