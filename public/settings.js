@@ -1147,7 +1147,7 @@ $('importFile').onchange = async () => {
     data = JSON.parse(await file.text());
   } catch {}
   if (data?.format !== 'voice-overlay-settings') {
-    return showTransferResult('voice-overlayで書き出したファイルではありません。', false);
+    return showTransferResult('このアプリで書き出したファイルではありません。', false);
   }
   $('transferResult').textContent = '';
   importing = data;
@@ -1179,7 +1179,7 @@ $('importDialogForm').onsubmit = async (e) => {
 };
 $('importCancel').onclick = () => $('importDialog').close();
 $('importDialog').onclose = () => { importing = null; };
-$('quit').append(icon('power'), 'voice-overlayを終了');
+$('quit').append(icon('power'), '終了');
 $('quit').onclick = () => post('/api/quit');
 $('autostart').onchange = () => post('/api/autostart', { enabled: $('autostart').checked });
 $('clientForm').onsubmit = async (e) => {

@@ -804,7 +804,7 @@ test('設定を書き出し、選んだ項目だけ読み込める', { skip }, a
   const chosenAgain = new Promise((resolve) => page.events.set('Page.fileChooserOpened', resolve));
   await click(await center(`document.querySelector('#importSettings')`));
   await page.send('DOM.setFileInputFiles', { files: [other], backendNodeId: (await chosenAgain).backendNodeId });
-  await until(() => page.read(`document.querySelector('#transferResult').textContent === 'voice-overlayで書き出したファイルではありません。'`), '読み込めない理由');
+  await until(() => page.read(`document.querySelector('#transferResult').textContent === 'このアプリで書き出したファイルではありません。'`), '読み込めない理由');
   assert.equal(await page.read(`document.querySelector('#importDialog').open`), false);
 
   await page.send('Page.setInterceptFileChooserDialog', { enabled: false });
