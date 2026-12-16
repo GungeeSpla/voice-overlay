@@ -514,3 +514,48 @@ test('古い設定を読み替える: 名前の配置の side は並びに合わ
   assert.deepEqual(settings.values.presets.map(({ look }) => [look.visible, look.silent]), [['speaking', 'show'], [undefined, 'dim']]);
   fs.rmSync(dir, { recursive: true, force: true });
 });
+
+test('設定を画像ごと書き出し、別のPCで選んだ項目だけ読み込める', async (t) => {
+  const a = await setup(t, { discords: [], settings: { clientId: ID(901) } });
+  const b = await setup(t, { discords: [], settings: { presets: [{ name: '雑談', look: { size: 40 } }] } });
+  const id = ID(1);
+  const png = fs.readFileSync('public/tray.png');
+  const base = (app) => `http://127.0.0.1:${app.server.address().port}`;
+  const image = await (await fetch(`${base(a.app)}/api/image`, { method: 'POST', headers: { origin: base(a.app) }, body: png })).text();
+  assert.equal(await a.post('/api/person', { id, label: 'りんご', patch: { name: 'リンゴ', idle: image, hidden: true } }), 204);
+  assert.equal(await a.post('/api/look', { enabled: true, size: 80, direction: 'row' }), 204);
+  assert.equal(await a.post('/api/preset', { action: 'save', name: '雑談' }), 204);
+  assert.equal(await a.post('/api/settings', { showAllServers: false, allowedServers: [ID(500)] }), 204);
+
+  const file = await (await fetch(`${base(a.app)}/api/export`)).json();
+  assert.equal(file.format, 'voice-overlay-settings');
+  assert.equal(file.clientId, undefined, 'Client ID は人ごとに違うので書き出さない');
+  assert.equal(file.images[image], png.toString('base64'));
+
+  // 何も選ばない、ほかの JSON、正しくない値は受け付けず、何も変えない
+  assert.equal(await b.post('/api/import', { data: file, parts: {} }), 400);
+  assert.equal(await b.post('/api/import', { data: { ...file, format: 'other' }, parts: { look: true } }), 400);
+  assert.equal(await b.post('/api/import', { data: { ...file, look: { ...file.look, size: 'big' } }, parts: { look: true, people: true } }), 400);
+  assert.equal(await b.post('/api/import', null), 400);
+  assert.deepEqual(b.app.settings.values.people, {});
+
+  // ユーザーごとの設定だけを読み込む。画像も一緒に入る
+  assert.equal(await b.post('/api/import', { data: file, parts: { people: true } }), 204);
+  assert.deepEqual(b.app.settings.values.people[id], { label: 'りんご', name: 'リンゴ', idle: image, hidden: true });
+  assert.equal(await b.request('GET', `/images/${image}`), 200);
+  assert.equal(b.app.settings.values.look.enabled, false, '選んでいないデザインは変えない');
+  assert.equal(b.app.settings.values.showAllServers, true);
+
+  // デザインは置き換え、同じ名前のプリセットは上書きする。新しい版で増えた項目は無視する
+  const newer = { ...file, look: { ...file.look, futureOption: 1 } };
+  assert.equal(await b.post('/api/import', { data: newer, parts: { look: true, servers: true } }), 204);
+  const { look, presets, showAllServers, allowedServers, clientId } = b.app.settings.values;
+  assert.deepEqual([look.enabled, look.size, look.direction, look.futureOption], [true, 80, 'row', undefined]);
+  assert.deepEqual(presets.map((preset) => [preset.name, preset.look.size]), [['雑談', 80]]);
+  assert.deepEqual([showAllServers, allowedServers, clientId], [false, [ID(500)], '']);
+
+  // ファイルに入っていない画像は、登録していないことにする
+  const missing = { ...file, images: {}, people: { [ID(2)]: { label: 'みかん', idle: `${'0'.repeat(64)}.png`, name: 'ミカン' } } };
+  assert.equal(await b.post('/api/import', { data: missing, parts: { people: true } }), 204);
+  assert.deepEqual(b.app.settings.values.people[ID(2)], { label: 'みかん', idle: '', name: 'ミカン' });
+});

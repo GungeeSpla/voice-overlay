@@ -249,7 +249,13 @@
   #other:not([hidden]) { display: flex; flex-direction: column; gap: 36px; }
   #other.setup #clientSection { order: -1; } /* Client ID が必要な間は、入力欄を先頭に出す */
   #other h3 { margin-bottom: 12px; font-size: 15px; font-weight: 700; }
-  #folderSection .sub { margin-bottom: 10px; }
+  #transferSection .sub { margin-bottom: 10px; }
+  #transferResult:empty, #importError:empty { display: none; }
+  #transferResult { margin-top: 8px; font-size: 13px; }
+  #transferResult.good { color: var(--good); }
+  #importParts { display: grid; gap: 4px; margin-top: 16px; }
+  #importParts label { display: flex; gap: 8px; align-items: center; padding: 4px 0; }
+  #importError { margin-top: 8px; font-size: 12px; }
   #clientForm { margin-top: 12px; }
 
   @media (max-width: 900px) {
@@ -344,10 +350,16 @@
           <div id="autostartRow"><label class="switch"><input type="checkbox" id="autostart"> PCの起動時に自動で起動する</label></div>
           <button id="quit" class="button"></button>
         </section>
-        <section id="folderSection">
-          <h3>設定のバックアップ</h3>
-          <p class="sub">PCを移行する場合は、settings.jsonとimagesフォルダを、新しいPCの同じ場所にコピーしてください。</p>
-          <button id="openFolder" class="button"></button>
+        <section id="transferSection">
+          <h3>設定の書き出しと読み込み</h3>
+          <p class="sub">デザイン、ユーザーごとの設定（画像を含む）、表示するサーバーを1つのファイルにまとめます。PCの移行や、ほかの人との共有に使えます。</p>
+          <div class="row">
+            <button id="exportSettings" class="button"></button>
+            <button id="importSettings" class="button"></button>
+            <input type="file" id="importFile" class="hidden-input" accept=".json,application/json" tabindex="-1" aria-hidden="true">
+            <button id="openFolder" class="button"></button>
+          </div>
+          <p id="transferResult" role="status"></p>
         </section>
         <section id="clientSection">
           <h3>詳細設定</h3>
@@ -391,6 +403,18 @@
     <div class="row dialog-buttons">
       <button type="button" class="button" id="dialogCancel">切り替えない</button>
       <button type="button" class="button" id="dialogDiscard">保存せずに切り替え</button>
+    </div>
+  </form>
+</dialog>
+<dialog id="importDialog" aria-labelledby="importDialogTitle">
+  <form id="importDialogForm">
+    <h2 id="importDialogTitle">設定を読み込む</h2>
+    <p class="sub">選んだ項目を、ファイルの内容で置き換えます。同じ名前のプリセットと、同じユーザーの設定は上書きされます。</p>
+    <div id="importParts"></div>
+    <p id="importError" class="bad" role="alert"></p>
+    <div class="row dialog-buttons">
+      <button type="button" class="button" id="importCancel">やめる</button>
+      <button class="button primary" id="importConfirm">読み込む</button>
     </div>
   </form>
 </dialog>

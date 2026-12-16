@@ -39,6 +39,22 @@ const accepts = (validators, patch) =>
   patch !== null && typeof patch === 'object'
   && Object.entries(patch).every(([key, value]) => Object.hasOwn(validators, key) && validators[key](value));
 
+const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
+
+/** 読み込んだファイルの項目のうち、知っているものだけを取り出す。新しい版で増えた項目は捨てる。値が正しくなければ null */
+function known(validators, value) {
+  if (!isObject(value)) return null;
+  const picked = Object.fromEntries(Object.entries(value).filter(([key]) => Object.hasOwn(validators, key)));
+  return accepts(validators, picked) ? picked : null;
+}
+
+const LOOK_KEYS = Object.keys(DEFAULT_LOOK);
+const isPresetName = (name) => typeof name === 'string' && name.trim() !== '' && name.length <= 30;
+const MAX_PRESETS = 20;
+
+/** 書き出したファイルの印。ほかの JSON を読み込んでしまわないように確かめる */
+export const EXPORT_FORMAT = 'voice-overlay-settings';
+
 export class Settings {
   constructor(dataDir) {
     this.file = path.join(dataDir, 'settings.json');
@@ -69,7 +85,7 @@ export class Settings {
   savePreset(name) {
     if (typeof name !== 'string' || !name.trim() || name.length > 30) return false;
     const others = this.values.presets.filter((preset) => preset.name !== name.trim());
-    if (others.length >= 20) return false;
+    if (others.length >= MAX_PRESETS) return false;
     const { enabled, ...look } = this.values.look;
     this.#save({ presets: [...others, { name: name.trim(), look }] });
     return true;
@@ -117,6 +133,66 @@ export class Settings {
     const updated = { ...this.values.people };
     for (const { id, label } of people) updated[id] = { ...updated[id], label };
     this.#savePeople(updated, order);
+    return true;
+  }
+
+  /** 書き出す内容。Client ID とポートは、PCや使う人ごとに違うので含めない */
+  exportValues() {
+    const { look, presets, people, order, showAllServers, allowedServers } = this.values;
+    return { look, presets, people, order, showAllServers, allowedServers };
+  }
+
+  /**
+   * 書き出したファイルの内容のうち、parts で選んだものを取り込む。
+   * look: デザインを置き換え、保存したプリセットは同じ名前のものを上書きして加える
+   * people: 同じユーザーの設定を上書きして加え、読み込んだ人の並び順を先頭にする
+   * servers: 表示するサーバーを置き換える
+   * hasImage: 画像の名前を受け取り、このPCにあるかを返す。ない画像は登録していないことにする。
+   * 受け付けられない値があれば、何も変えずに false を返す
+   */
+  importValues(data, { look = false, people = false, servers = false }, hasImage) {
+    if (!isObject(data) || !(look || people || servers)) return false;
+    const patch = {};
+    if (look) {
+      const lookOf = (value) => isObject(value) && known(LOOK_VALIDATORS, migrateLook({ ...DEFAULT_LOOK, ...value }));
+      const imported = lookOf(data.look);
+      if (!imported || !Array.isArray(data.presets)) return false;
+      const presets = [];
+      for (const preset of data.presets) {
+        const presetLook = lookOf(preset?.look);
+        if (!isPresetName(preset?.name) || !presetLook) return false;
+        const { enabled, ...rest } = presetLook;
+        presets.push({ name: preset.name.trim(), look: rest });
+      }
+      const names = new Set(presets.map((preset) => preset.name));
+      const merged = [...this.values.presets.filter((preset) => !names.has(preset.name)), ...presets];
+      if (names.size !== presets.length || merged.length > MAX_PRESETS) return false;
+      patch.look = Object.fromEntries(LOOK_KEYS.map((key) => [key, imported[key]]));
+      patch.presets = merged;
+    }
+    if (people) {
+      if (!isObject(data.people) || !Array.isArray(data.order) || !data.order.every(isId)) return false;
+      const updated = { ...this.values.people };
+      for (const [id, person] of Object.entries(data.people)) {
+        const settings = known(PERSON_VALIDATORS, person);
+        if (!isId(id) || !settings || typeof person.label !== 'string' || person.label.length > 100) return false;
+        for (const key of ['idle', 'speaking', 'muted']) {
+          if (settings[key] && !hasImage(settings[key])) settings[key] = '';
+        }
+        updated[id] = { label: person.label, ...settings };
+      }
+      const order = [...new Set(data.order)];
+      patch.people = updated;
+      patch.order = [...order, ...this.values.order.filter((id) => !order.includes(id))];
+    }
+    if (servers) {
+      const { showAllServers, allowedServers } = data;
+      if (!VALIDATORS.showAllServers(showAllServers) || !VALIDATORS.allowedServers(allowedServers)) return false;
+      Object.assign(patch, { showAllServers, allowedServers: [...new Set(allowedServers)] });
+    }
+    const { people: newPeople, order: newOrder, ...rest } = patch;
+    this.#save(rest);
+    if (newPeople) this.#savePeople(newPeople, newOrder);
     return true;
   }
 

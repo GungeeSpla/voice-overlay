@@ -4,6 +4,7 @@ import { readAsset } from './assets.js';
 import { log } from './log.js';
 
 const MAX_BODY = 20 * 1024 * 1024; // 画像の大きさの上限
+const MAX_IMPORT = 200 * 1024 * 1024; // 読み込む設定のファイルの上限。画像を中に含むので大きい
 const HTML = 'text/html; charset=utf-8';
 const PAGES = {
   '/': ['index.html', HTML],
@@ -36,10 +37,11 @@ export function createServer({ streams, actions, reads = {}, readFont, readImage
       if (origin !== `http://${host}`) return res.writeHead(403).end();
       if (req.url !== '/api/image' && !Object.hasOwn(actions, req.url)) return res.writeHead(404).end();
       const chunks = [];
+      const limit = req.url === '/api/import' ? MAX_IMPORT : MAX_BODY;
       let size = 0;
       for await (const chunk of req) {
         size += chunk.length;
-        if (size > MAX_BODY) return res.writeHead(413, { Connection: 'close' }).end();
+        if (size > limit) return res.writeHead(413, { Connection: 'close' }).end();
         chunks.push(chunk);
       }
       const body = Buffer.concat(chunks);

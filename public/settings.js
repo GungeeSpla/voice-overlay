@@ -1110,6 +1110,68 @@ $('reconnect').append(icon('refresh-cw'), '再接続');
 $('reconnect').onclick = () => post('/api/reconnect');
 $('openFolder').append(icon('folder-open'), '設定フォルダを開く');
 $('openFolder').onclick = () => post('/api/folder');
+
+// 設定の書き出しと読み込み
+let transferTimer = 0;
+function showTransferResult(text, good) {
+  clearTimeout(transferTimer);
+  $('transferResult').textContent = text;
+  $('transferResult').className = good ? 'good' : 'bad';
+  if (good) transferTimer = setTimeout(() => { $('transferResult').textContent = ''; }, 4000);
+}
+$('exportSettings').append(icon('download'), '書き出す');
+$('exportSettings').onclick = async () => {
+  const response = await fetch('/api/export').catch(() => null);
+  if (!response?.ok) return showTransferResult('書き出せませんでした。', false);
+  const url = URL.createObjectURL(await response.blob());
+  const date = new Date().toLocaleDateString('sv-SE').replaceAll('-', ''); // 20261216 の形
+  element('a', { href: url, download: `voice-overlay-settings-${date}.json` }).click();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+};
+$('importSettings').append(icon('upload'), '読み込む');
+$('importSettings').onclick = () => $('importFile').click();
+let importing = null; // 読み込もうとしているファイルの中身
+$('importFile').onchange = async () => {
+  const [file] = $('importFile').files;
+  $('importFile').value = '';
+  if (!file) return;
+  let data = null;
+  try {
+    data = JSON.parse(await file.text());
+  } catch {}
+  if (data?.format !== 'voice-overlay-settings') {
+    return showTransferResult('voice-overlayで書き出したファイルではありません。', false);
+  }
+  $('transferResult').textContent = '';
+  importing = data;
+  const presets = Array.isArray(data.presets) ? data.presets.length : 0;
+  const people = data.people && typeof data.people === 'object' ? Object.keys(data.people).length : 0;
+  const parts = [
+    ['look', data.look && (presets ? `デザインと保存したプリセット（${presets}個）` : 'デザイン')],
+    ['people', people && `ユーザーごとの設定（${people}人）`],
+    ['servers', typeof data.showAllServers === 'boolean' && '表示するサーバー'],
+  ].filter(([, text]) => text);
+  $('importParts').replaceChildren(...parts.map(([value, text]) => element('label', {},
+    element('input', { type: 'checkbox', value, checked: true, onchange: updateImportButton }), text)));
+  $('importError').textContent = '';
+  updateImportButton();
+  $('importDialog').showModal();
+};
+function updateImportButton() {
+  $('importConfirm').disabled = !$('importParts').querySelector(':checked');
+}
+$('importDialogForm').onsubmit = async (e) => {
+  e.preventDefault();
+  const parts = Object.fromEntries([...$('importParts').querySelectorAll(':checked')].map((input) => [input.value, true]));
+  if (!await post('/api/import', { data: importing, parts })) {
+    $('importError').textContent = '読み込めませんでした。ファイルが壊れているか、保存できるプリセットの数（20個）を超えています。';
+    return;
+  }
+  $('importDialog').close();
+  showTransferResult('読み込みました。', true);
+};
+$('importCancel').onclick = () => $('importDialog').close();
+$('importDialog').onclose = () => { importing = null; };
 $('quit').append(icon('power'), 'voice-overlayを終了');
 $('quit').onclick = () => post('/api/quit');
 $('autostart').onchange = () => post('/api/autostart', { enabled: $('autostart').checked });
@@ -1228,7 +1290,7 @@ events.onmessage = (e) => {
   renderServers();
   if (document.activeElement !== $('clientId')) $('clientId').value = state.clientId;
   $('autostartRow').hidden = state.autostart === null;
-  $('folderSection').hidden = !state.canOpenFolder;
+  $('openFolder').hidden = !state.canOpenFolder;
   $('autostart').checked = Boolean(state.autostart);
 };
 events.onerror = () => {

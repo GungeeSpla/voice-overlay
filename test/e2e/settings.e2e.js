@@ -44,6 +44,7 @@ class Page {
   #waiting = new Map();
   errors = [];
   dialogs = [];
+  events = new Map(); // 通知の名前 -> 受け取る関数
 
   static async open(port) {
     const targets = await (await fetch(`http://127.0.0.1:${port}/json`)).json();
@@ -58,6 +59,7 @@ class Page {
         page.dialogs.push(message.params.message);
         page.send('Page.handleJavaScriptDialog', { accept: true });
       }
+      if (message.method) page.events.get(message.method)?.(message.params);
       page.#waiting.get(message.id)?.(message.result);
     };
     await page.send('Runtime.enable');
@@ -711,6 +713,51 @@ test('画像のファイルを枠にドロップして登録できる', { skip }
   await until(() => page.read(`!${SLOT}.querySelector('img')`), '画像を消す');
   await click(await center(`document.querySelector('.editor [aria-label="閉じる"]')`));
   await page.read(`scrollTo(0, 0)`);
+});
+
+test('設定を書き出し、選んだ項目だけ読み込める', { skip }, async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'voice-overlay-e2e-transfer-'));
+  await page.read(`scrollTo(0, 0)`);
+  await click(await center(`document.querySelector('#tab-other')`));
+  await page.read(`document.querySelector('#exportSettings').scrollIntoView({ block: 'center' })`);
+
+  await page.send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: dir });
+  await click(await center(`document.querySelector('#exportSettings')`));
+  const name = await until(() => fs.readdirSync(dir).find((file) => /^voice-overlay-settings-\d{8}\.json$/.test(file)), '書き出したファイル');
+  const file = JSON.parse(fs.readFileSync(path.join(dir, name), 'utf8'));
+  assert.equal(file.format, 'voice-overlay-settings');
+  assert.ok(file.people && file.look);
+
+  // デザインと表示するサーバーを変えたファイルを読み込む。ユーザーごとの設定は選ばない
+  const changed = path.join(dir, 'changed.json');
+  fs.writeFileSync(changed, JSON.stringify({ ...file, look: { ...file.look, enabled: true, size: 123 }, showAllServers: !file.showAllServers, people: {} }));
+  await page.send('Page.setInterceptFileChooserDialog', { enabled: true });
+  const chosen = new Promise((resolve) => page.events.set('Page.fileChooserOpened', resolve));
+  await click(await center(`document.querySelector('#importSettings')`));
+  const { backendNodeId } = await chosen;
+  await page.send('DOM.setFileInputFiles', { files: [changed], backendNodeId });
+  await until(() => page.read(`document.querySelector('#importDialog').open`), '読み込む項目の確認');
+  const labels = `[...document.querySelectorAll('#importParts label')]`;
+  assert.deepEqual(await page.read(`${labels}.map((l) => l.textContent)`), [file.presets.length ? `デザインと保存したプリセット（${file.presets.length}個）` : 'デザイン', '表示するサーバー'], '中身のない項目は出さない');
+  await click(await center(`${labels}[1].querySelector('input')`));
+  await click(await center(`document.querySelector('#importConfirm')`));
+  await until(() => page.read(`!document.querySelector('#importDialog').open`), '確認を閉じる');
+  assert.equal(await page.read(`document.querySelector('#transferResult').textContent`), '読み込みました。');
+  const after = await page.read(`fetch('/api/export').then((r) => r.json())`);
+  assert.deepEqual([after.look.size, after.showAllServers], [123, file.showAllServers], '選んだ項目だけが変わる');
+
+  // ほかのファイルは読み込まない
+  const other = path.join(dir, 'other.json');
+  fs.writeFileSync(other, '{"hello":1}');
+  const chosenAgain = new Promise((resolve) => page.events.set('Page.fileChooserOpened', resolve));
+  await click(await center(`document.querySelector('#importSettings')`));
+  await page.send('DOM.setFileInputFiles', { files: [other], backendNodeId: (await chosenAgain).backendNodeId });
+  await until(() => page.read(`document.querySelector('#transferResult').textContent === 'voice-overlayで書き出したファイルではありません。'`), '読み込めない理由');
+  assert.equal(await page.read(`document.querySelector('#importDialog').open`), false);
+
+  await page.send('Page.setInterceptFileChooserDialog', { enabled: false });
+  await page.read(`scrollTo(0, 0)`);
+  fs.rmSync(dir, { recursive: true, force: true });
 });
 
 test('ページで例外が起きていない', { skip }, () => {

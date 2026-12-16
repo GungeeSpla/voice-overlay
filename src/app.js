@@ -7,7 +7,7 @@ import { Fonts } from './fonts.js';
 import { Images } from './images.js';
 import { DEFAULT_LOOK } from './look.js';
 import { createServer } from './server.js';
-import { Settings } from './settings.js';
+import { EXPORT_FORMAT, Settings } from './settings.js';
 import { overlayState, settingsState } from './view.js';
 import { VoiceWatcher } from './voice.js';
 
@@ -40,11 +40,36 @@ export function createApp({
   const images = new Images(path.join(dataDir, 'images'));
   images.clean(new Set(Object.values(settings.values.people).flatMap((p) => [p.idle, p.speaking, p.muted])));
 
+  /** 設定を1つのファイルにする。使っている画像も中に入れ、別のPCでもそのまま読み込めるようにする */
+  function exportSettings() {
+    const values = settings.exportValues();
+    const names = new Set(Object.values(values.people).flatMap((p) => [p.idle, p.speaking, p.muted]).filter(Boolean));
+    const imageData = {};
+    for (const name of names) {
+      const image = images.read(name);
+      if (image) imageData[name] = image.data.toString('base64');
+    }
+    return { format: EXPORT_FORMAT, version, ...values, images: imageData };
+  }
+
+  /** parts: { look, people, servers } のうち、読み込むものを true にする */
+  function importSettings({ data, parts }) {
+    if (data?.format !== EXPORT_FORMAT || parts === null || typeof parts !== 'object') return false;
+    const saved = new Set();
+    if (parts.people && data.images !== null && typeof data.images === 'object') {
+      for (const [name, base64] of Object.entries(data.images)) {
+        // 画像の名前は中身から決まるので、保存し直して同じ名前になったものだけを使う
+        if (typeof base64 === 'string' && images.save(Buffer.from(base64, 'base64')) === name) saved.add(name);
+      }
+    }
+    return settings.importValues(data, parts, (name) => saved.has(name) || images.has(name));
+  }
+
   const web = createServer({
     readFont: (name) => fonts.read(name),
     readImage: (name) => images.read(name),
     saveImage: (data) => images.save(data),
-    reads: listFonts ? { '/api/fonts': listFonts } : {},
+    reads: { '/api/export': exportSettings, ...(listFonts ? { '/api/fonts': listFonts } : {}) },
     streams: {
       // version は、更新したあとに OBS のページを読み込み直させるため
       '/events': () => ({ ...overlayState(watcher.sessions, settings.values), version }),
@@ -74,6 +99,10 @@ export function createApp({
       '/api/preset': ({ action, name }) => {
         const done = action === 'save' ? settings.savePreset(name) : action === 'delete' && settings.deletePreset(name);
         if (!done) return false;
+        web.broadcast();
+      },
+      '/api/import': (input) => {
+        if (!importSettings(input ?? {})) return false;
         web.broadcast();
       },
       '/api/person': ({ id, label, patch }) => {

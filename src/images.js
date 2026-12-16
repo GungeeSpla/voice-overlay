@@ -37,6 +37,10 @@ export class Images {
     return { data: fs.readFileSync(file), mime: TYPES[name.split('.')[1]].mime };
   }
 
+  has(name) {
+    return isImageName(name) && fs.existsSync(path.join(this.dir, name));
+  }
+
   /** 使わなくなった画像を消す */
   clean(usedNames) {
     for (const name of fs.readdirSync(this.dir)) {
