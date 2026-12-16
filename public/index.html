@@ -89,6 +89,26 @@ body { background-color: initial; font-family: var(--font-primary), sans-serif; 
 /* 乱ズーム: ズームと同じく中の画像だけを拡大する。拡大率 --vo-zoom は overlay.js が小刻みに切り替える */
 :where(.vo_motion_zoom) .Voice_avatar__htiqH { object-view-box: inset(calc(50% * var(--vo-zoom, 0) / (1 + var(--vo-zoom, 0)))); }
 @keyframes vo-bounce { 50% { transform: translateY(min(calc(-8px * var(--vo-scale)), calc(var(--vo-size) * -.06))); } }
+/* ゆらゆら: 下を支点に、左右へ少し傾ける */
+:where(.vo_motion_sway .vo_moving) .Voice_avatar__htiqH { animation: vo-sway var(--vo-speed) ease-in-out infinite; transform-origin: 50% 100%; }
+@keyframes vo-sway { 25% { rotate: 5deg; } 75% { rotate: -5deg; } }
+/* もこもこ: 大きさと縦横の比率 (--vo-puff-x, --vo-puff-y) は overlay.js がなめらかに変える。立ち絵は足元を基準に膨らませる */
+:where(.vo_motion_puff) .Voice_avatar__htiqH { scale: var(--vo-puff-x, 1) var(--vo-puff-y, 1); }
+:where(.vo_motion_puff.vo_shape_standing) .Voice_avatar__htiqH { transform-origin: 50% 100%; }
+/* 波紋: 画像の形に沿った線 (outline) を縁取りの色で外へ広げ、薄くして消す。縁取り (box-shadow) とは別に描く。
+   立ち絵の画像は四角い線だと形に合わないので、輪郭の光を広げる */
+:where(.vo_motion_ripple) { --vo-ripple: clamp(calc(6px * var(--vo-scale)), calc(var(--vo-size) * .22), calc(40px * var(--vo-scale))); }
+:where(.vo_motion_ripple .vo_moving) .Voice_avatar__htiqH { animation: vo-ripple var(--vo-speed) ease-out infinite; }
+:where(.vo_motion_ripple.vo_shape_standing .vo_moving.vo_has_image) .Voice_avatar__htiqH { animation-name: vo-ripple-glow; }
+:where(.vo_motion_ripple .wrapper_speaking) .Voice_avatar__htiqH { --vo-ripple-filter: var(--vo-outline-filter,) var(--vo-glow-filter,); }
+@keyframes vo-ripple {
+  from { outline: calc(var(--vo-line) * 1.5) solid var(--vo-outline); outline-offset: 0; }
+  to { outline: calc(var(--vo-line) * 1.5) solid transparent; outline-offset: var(--vo-ripple); }
+}
+@keyframes vo-ripple-glow {
+  from { filter: var(--vo-ripple-filter,) drop-shadow(0 0 calc(2px * var(--vo-scale)) var(--vo-outline)); }
+  to { filter: var(--vo-ripple-filter,) drop-shadow(0 0 var(--vo-ripple) transparent); }
+}
 
 /* 退室した人と、切り替わる前の画像は、消えるまで元の場所に重ねておく */
 :where(.vo_enter_fade) .Voice_voiceStates__a121W { position: relative; }
@@ -126,6 +146,10 @@ body { background-color: initial; font-family: var(--font-primary), sans-serif; 
 /* ぴょこぴょこでは、重ねた名前も画像と一緒に動かす。名前の位置の指定 (transform) と重なるので translate で動かす */
 :where(.vo_motion_bounce.vo_place_inside .vo_moving) .Voice_user__8fGwX, :where(.vo_motion_bounce.vo_place_around .vo_moving) .vo_name_ring { animation: vo-bounce-along var(--vo-speed) ease-in-out infinite; }
 @keyframes vo-bounce-along { 50% { translate: 0 min(calc(-8px * var(--vo-scale)), calc(var(--vo-size) * -.06)); } }
+/* ゆらゆらともこもこも、重ねた名前を画像と一緒に動かす。名前の欄は画像と同じ大きさなので、同じ支点で動かせば重なったままになる */
+:where(.vo_motion_sway.vo_place_inside .vo_moving) .Voice_user__8fGwX, :where(.vo_motion_sway.vo_place_around .vo_moving) .vo_name_ring { animation: vo-sway var(--vo-speed) ease-in-out infinite; transform-origin: 50% 100%; }
+:where(.vo_motion_puff.vo_place_inside) .Voice_user__8fGwX, :where(.vo_motion_puff.vo_place_around) .vo_name_ring { scale: var(--vo-puff-x, 1) var(--vo-puff-y, 1); }
+:where(.vo_motion_puff.vo_place_inside.vo_shape_standing) .Voice_user__8fGwX { transform-origin: 50% 100%; }
 :where(.vo_name_none) .Voice_user__8fGwX { display: none; }
 </style>
 <script type="module" src="/overlay.js"></script>

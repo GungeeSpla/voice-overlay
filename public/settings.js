@@ -582,6 +582,11 @@ const FIGURES = {
     none: person(20, 20, 11),
     blink: `<circle cx="20" cy="20" r="17" opacity=".25"/>${person(20, 20, 11)}`,
     bounce: `${person(20, 13, 11)}<ellipse cx="20" cy="35" rx="9" ry="2.5" opacity=".4"/>`,
+    // ゆらゆらは、傾けた形と反対に傾けた薄い形を重ねる
+    sway: '<rect x="12" y="8" width="16" height="24" rx="8" opacity=".3" transform="rotate(14 20 36)"/><rect x="12" y="8" width="16" height="24" rx="8" transform="rotate(-14 20 36)"/>',
+    // もこもこは、横に膨らんだ形と縦に伸びた薄い形を重ねる
+    puff: '<ellipse cx="20" cy="20" rx="10" ry="14" opacity=".3"/><ellipse cx="20" cy="22" rx="14" ry="11"/>',
+    ripple: `${person(20, 20, 9)}<circle cx="20" cy="20" r="13.5" fill="none" stroke="currentColor" stroke-width="2" opacity=".55"/><circle cx="20" cy="20" r="18" fill="none" stroke="currentColor" stroke-width="2" opacity=".25"/>`,
     zoomIn: `${person(20, 20, 11)}<path d="M3 3h8L3 11zM37 3v8L29 3zM3 37v-8l8 8zM37 37h-8l8-8z" opacity=".4"/>`,
     // 乱ズームは、四隅の矢印の大きさをばらばらにする
     zoom: `${person(20, 20, 11)}<path d="M3 3h10L3 13zM37 3v5L32 3zM3 37v-7l7 7zM37 37h-11l11-11z" opacity=".4"/>`,
@@ -617,13 +622,15 @@ const LOOK_GROUPS = {
     ['全体の倍率', [{ key: 'scale', min: 0.5, max: 3, step: 0.1, unit: '倍' }]],
   ],
   発話中の表示: [
-    ['動き', [{ key: 'motion', choices: { none: 'なし', blink: '点滅', bounce: 'ぴょこぴょこ', zoomIn: 'ズーム', zoom: '乱ズーム' } }]],
+    ['動き', [{ key: 'motion', choices: { none: 'なし', blink: '点滅', bounce: 'ぴょこぴょこ', sway: 'ゆらゆら', puff: 'もこもこ', ripple: '波紋', zoomIn: 'ズーム', zoom: '乱ズーム' } }]],
     ['動きの速さ', [{ key: 'speed', min: 0.2, max: 2, step: 0.1, unit: '秒' }], (look) => look.motion !== 'none'],
     ['縁取り・光', [
       { key: 'outline', toggle: '縁取り' },
       { key: 'glow', toggle: '光らせる' },
-      { key: 'outlineColor', color: true, when: (look) => look.outline || look.glow },
+      // 波紋もこの色で描く
+      { key: 'outlineColor', color: true, when: (look) => look.outline || look.glow || look.motion === 'ripple' },
     ]],
+    ['話し終わりの余韻', [{ key: 'speakHold', min: 0, max: 1, step: 0.1, unit: '秒' }], undefined, '話し終えてから、指定した時間は話している表示を続けます。言葉の切れ目で、縁取りや動きが途切れるのを防ぎます。'],
     // 口パクとフェードは同時に使えないので、1つの選択肢にする
     ['発話中の画像', [{
       key: 'imageSwitch',

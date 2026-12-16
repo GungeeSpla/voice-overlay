@@ -85,6 +85,81 @@ function zoomStep(now) {
   zoomFrame = requestAnimationFrame(zoomStep);
 }
 
+// もこもこ (motion: 'puff'): 話している間、大きさ (100〜112%) と縦横の比率を不規則に選び直し、なめらかにつなぐ。
+// 声に合わせて膨らんでいるように見せる。選び直す間隔は「動きの速さ」の4分の1前後で、人ごとにばらばら。話し終えたら元の大きさへなめらかに戻す
+let puffLook = null;
+let puffFrame = null;
+let puffLast = 0;
+const puffs = new WeakMap(); // li → { x, y, targetX, targetY, next }
+function puffStep(now) {
+  puffFrame = null;
+  if (puffLook?.motion !== 'puff') return;
+  const elapsed = Math.min(100, now - (puffLast || now));
+  puffLast = now;
+  const interval = (puffLook.speed * 1000) / 4;
+  const follow = 1 - Math.exp(-elapsed / (interval / 2.5)); // 目標の大きさへ近づく割合
+  for (const li of list.children) {
+    const moving = li.classList.contains('vo_moving');
+    let puff = puffs.get(li);
+    if (!puff) {
+      if (!moving) continue;
+      puff = { x: 1, y: 1, targetX: 1, targetY: 1, next: 0 };
+      puffs.set(li, puff);
+    }
+    if (!moving) {
+      [puff.targetX, puff.targetY] = [1, 1];
+    } else if (now >= puff.next) {
+      const grow = Math.random() * 0.12;
+      const stretch = (Math.random() - 0.5) * 0.08; // 縦に伸びると横は縮む
+      [puff.targetX, puff.targetY] = [1 + grow - stretch, 1 + grow + stretch];
+      puff.next = now + interval * (0.5 + Math.random());
+    }
+    puff.x += (puff.targetX - puff.x) * follow;
+    puff.y += (puff.targetY - puff.y) * follow;
+    if (!moving && Math.abs(puff.x - 1) < 0.002 && Math.abs(puff.y - 1) < 0.002) {
+      puffs.delete(li);
+      li.style.removeProperty('--vo-puff-x');
+      li.style.removeProperty('--vo-puff-y');
+      continue;
+    }
+    li.style.setProperty('--vo-puff-x', puff.x.toFixed(4));
+    li.style.setProperty('--vo-puff-y', puff.y.toFixed(4));
+  }
+  puffFrame = requestAnimationFrame(puffStep);
+}
+
+// 話し終わりの余韻 (look.speakHold 秒)。Discord の「話している」は言葉の切れ目や息継ぎのたびに途切れるので、
+// 話し終えてもしばらくは話していることにして、縁取りや動きがそのたびに止まらないようにする。ミュートしたときはすぐ止める
+const speakEnded = new Map(); // id → 話し終えた時刻
+const wasSpeaking = new Set();
+let holdTimer = null;
+function holdSpeaking(members, look) {
+  const hold = (look?.speakHold ?? 0) * 1000;
+  const now = performance.now();
+  let next = Infinity;
+  const held = members.map((member) => {
+    if (member.speaking) {
+      wasSpeaking.add(member.id);
+      speakEnded.delete(member.id);
+      return member;
+    }
+    if (wasSpeaking.delete(member.id)) speakEnded.set(member.id, now);
+    const end = (speakEnded.get(member.id) ?? -Infinity) + hold;
+    if (now < end && !member.mute && !member.self_mute) {
+      next = Math.min(next, end);
+      return { ...member, speaking: true };
+    }
+    speakEnded.delete(member.id);
+    return member;
+  });
+  clearTimeout(holdTimer);
+  if (next < Infinity) holdTimer = setTimeout(update, next - now + 10); // 余韻が終わったら描き直す
+  return held;
+}
+
+// 1往復ごとに元の位置へ戻る動き。話し終えても、今の1往復が終わるまでは続ける
+const LOOPING = new Set(['blink', 'bounce', 'sway', 'ripple']);
+
 function createRow() {
   const li = document.createElement('li');
   const img = document.createElement('img');
@@ -295,8 +370,8 @@ function updateRow(row, member, look) {
     // ここから下は StreamKit にないクラス。画像を登録した人と、「見た目」の動きを使うときにだけ付ける
     member.images && 'vo_has_image',
     member.images?.speaking && 'vo_has_speaking_image',
-    // ズームと乱ズームは往復しないので、話し終わったらすぐ止める
-    hasMotion && (member.speaking || (!look.motion.startsWith('zoom') && li.classList.contains('vo_moving'))) && 'vo_moving',
+    // ズーム・乱ズーム・もこもこは往復しないので、話し終わったらすぐ止める (もこもこは overlay.js がなめらかに戻す)
+    hasMotion && (member.speaking || (LOOPING.has(look.motion) && li.classList.contains('vo_moving'))) && 'vo_moving',
   ));
   setAttribute(li, 'data-userid', member.id);
   setAttribute(img, 'class', classes(
@@ -374,10 +449,16 @@ function latestSpeaker(members) {
   return latest;
 }
 
-function render({ members, look }) {
+function render({ members: received, look }) {
   applyLook(look);
   zoomLook = look;
   if (look?.motion === 'zoom' && !zoomFrame) zoomFrame = requestAnimationFrame(zoomStep);
+  puffLook = look;
+  if (look?.motion === 'puff' && !puffFrame) {
+    puffLast = 0;
+    puffFrame = requestAnimationFrame(puffStep);
+  }
+  const members = holdSpeaking(received, look);
   const speakingOnly = options.limit_speaking || look?.visible === 'speaking';
   const latest = latestSpeaker(members);
   const shown = members

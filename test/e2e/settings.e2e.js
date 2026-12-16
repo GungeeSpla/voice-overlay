@@ -519,6 +519,58 @@ test('乱ズームは、話している間だけ枠の中で拡大率を切り�
   await click(await center(`document.querySelector('#tab-people')`));
 });
 
+test('ゆらゆら・もこもこ・波紋は話している間だけ動き、話し終えても余韻の間は話していることにする', { skip }, async () => {
+  const mode = (text) => `[...document.querySelectorAll('#lookMode label')].find((l) => l.textContent === ${JSON.stringify(text)})`;
+  const motion = (text) => `[...document.querySelectorAll('#lookFields label')].find((l) => l.textContent.trim() === ${JSON.stringify(text)})`;
+  const li = PREVIEW_ROW('りんご');
+  const img = `${li}.querySelector('img')`;
+  const animations = () => page.read(`${img}.getAnimations().map((a) => a.animationName).join()`);
+  const puff = () => page.read(`${li}.style.getPropertyValue('--vo-puff-x')`);
+  const choose = async (text) => {
+    await click(await center(img, true), 'right');
+    await until(menuItems, 'メニューが開く');
+    await click(await center(MENU_ITEM(text)));
+  };
+  const pick = async (text, value) => {
+    await page.read(`${motion(text)}.scrollIntoView({ block: 'center' })`);
+    await click(await center(motion(text)));
+    await until(() => page.read(`${PREVIEW}.contentDocument.body.classList.contains('vo_motion_${value}')`), `${text}になる`);
+  };
+  await click(await center(`document.querySelector('#tab-design')`));
+  await click(await center(mode('カスタマイズ')));
+  await until(() => page.read(`!document.querySelector('#lookFields').hidden`), 'カスタマイズの項目が出る');
+
+  await pick('ゆらゆら', 'sway');
+  await choose('話している');
+  await until(async () => (await animations()) === 'vo-sway', '左右に傾き始める');
+
+  await pick('波紋', 'ripple');
+  await until(async () => (await animations()) === 'vo-ripple', '波紋が広がり始める');
+
+  await pick('もこもこ', 'puff');
+  await until(async () => (await puff()) !== '', '膨らみ始める');
+  const samples = [];
+  for (let i = 0; i < 20; i++, await sleep(40)) samples.push(Number(await puff()));
+  assert.ok(new Set(samples).size >= 5, '大きさが変わり続ける');
+  assert.ok(samples.every((x) => x >= 0.95 && x <= 1.17), JSON.stringify(samples));
+
+  // 話し終わりの余韻 (初期値0.3秒): 話していないに切り替えても、しばらくは話していることにする
+  const speaking = () => page.read(`${li}.classList.contains('wrapper_speaking')`);
+  const start = Date.now();
+  await choose('話していない');
+  assert.equal(await speaking(), true, '話し終えた直後は、まだ話していることにする');
+  await until(async () => !(await speaking()), '余韻が終わる', 2000);
+  const held = Date.now() - start;
+  assert.ok(held >= 250 && held < 1000, `余韻の長さ ${held}ms`);
+  await until(async () => (await puff()) === '', 'もこもこは話し終えたら元の大きさに戻る');
+
+  await choose('固定しない');
+  await pick('なし', 'none');
+  await page.read(`scrollTo(0, 0)`);
+  await click(await center(mode('標準')));
+  await click(await center(`document.querySelector('#tab-people')`));
+});
+
 test('名前をアイコンの中や縁に重ねられる', { skip }, async () => {
   const mode = (text) => `[...document.querySelectorAll('#lookMode label')].find((l) => l.textContent === ${JSON.stringify(text)})`;
   const place = (text) => `[...document.querySelectorAll('#lookFields label')].find((l) => l.textContent.trim() === ${JSON.stringify(text)})`;

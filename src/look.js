@@ -11,8 +11,9 @@ export const DEFAULT_LOOK = {
   outline: true, // 話している人の縁取り
   outlineColor: '#3ba53b',
   glow: false, // 話している人を outlineColor で光らせる
-  motion: 'none', // 話している人の動き: none | blink | bounce | zoomIn (ズーム) | zoom (乱ズーム。値は v0.21 で入れたときのまま)
+  motion: 'none', // 話している人の動き: none | blink | bounce | sway (ゆらゆら) | puff (もこもこ) | ripple (波紋) | zoomIn (ズーム) | zoom (乱ズーム。値は v0.21 で入れたときのまま)
   speed: 0.6, // 動きの1往復にかかる秒数
+  speakHold: 0.3, // 話し終えてから、話していることにしておく秒数。言葉の切れ目で表示が途切れないようにする
   lipSync: false, // 話している間、通常の画像と話しているときの画像を交互に出す
   imageFade: false, // 登録した画像を滑らかに切り替える。lipSync のときは使わない
   visible: 'all', // 表示する人: all | speaking (話している人のみ) | latest (話している人のうち、最後に話し始めた1人だけ)
@@ -50,8 +51,9 @@ export const LOOK_VALIDATORS = {
   outline: isBoolean,
   outlineColor: isColor,
   glow: isBoolean,
-  motion: oneOf('none', 'blink', 'bounce', 'zoomIn', 'zoom'),
+  motion: oneOf('none', 'blink', 'bounce', 'sway', 'puff', 'ripple', 'zoomIn', 'zoom'),
   speed: range(0.2, 3),
+  speakHold: range(0, 2),
   lipSync: isBoolean,
   imageFade: isBoolean,
   visible: oneOf('all', 'speaking', 'latest'),
