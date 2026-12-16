@@ -40,6 +40,10 @@ const options = readOptions(location.search);
 const params = new URLSearchParams(location.search);
 const only = params.get('only');
 const isPreview = params.has('preview');
+// 設定画面の枠の中の見本か、別ウィンドウで開いた見本か。別ウィンドウとはチャンネルでやり取りする
+const inFrame = parent !== window;
+const previewChannel = isPreview && !inFrame ? new BroadcastChannel('voice-overlay-preview') : null;
+const tellSettings = (message) => (previewChannel ? previewChannel.postMessage(message) : parent.postMessage(message, location.origin));
 const preset = params.get('preset');
 
 const list = document.querySelector('ul');
@@ -447,6 +451,7 @@ function applyLook(look) {
     'vo_look',
     `vo_direction_${look.direction}`,
     `vo_align_${look.align}`,
+    `vo_justify_${look.justify}`,
     `vo_shape_${look.shape}`,
     `vo_motion_${look.motion}`,
     `vo_silent_${look.silent}`,
@@ -601,17 +606,19 @@ function previewState({ members, look }) {
     members: people.map((member, i) => ({ ...member, ...(showMute && i === people.length - 1 && { self_mute: true }), speaking: previewSpeaking(member) })),
   };
 }
-// 大きな立ち絵でも全体が見えるように縮める。縮めた倍率は設定画面に伝える
+// 大きな立ち絵でも全体が見えるように縮める。縮めた倍率は設定画面に伝える。
+// 設定画面で大きさを指定したときと別ウィンドウでは、OBS と同じに見せるため縮めない
+let fit = inFrame;
 let shownZoom = null;
 function fitPreview() {
   const root = document.getElementById('root');
   root.style.zoom = 1;
   root.style.setProperty('--vo-fit', 1);
   const { scrollHeight } = document.documentElement;
-  const zoom = Math.min(1, innerHeight / scrollHeight);
+  const zoom = fit ? Math.min(1, innerHeight / scrollHeight) : 1;
   root.style.zoom = zoom;
   root.style.setProperty('--vo-fit', zoom);
-  if (zoom !== shownZoom) parent.postMessage({ type: 'zoom', value: zoom }, location.origin);
+  if (zoom !== shownZoom && inFrame) tellSettings({ type: 'zoom', value: zoom });
   shownZoom = zoom;
 }
 if (isPreview) {
@@ -620,24 +627,36 @@ if (isPreview) {
     talk((state.members.length ? state.members : [{ id: '1' }, { id: '2' }, { id: '3' }]).map((m) => m.id));
     update();
   }, 400);
-  addEventListener('message', (e) => {
-    if (e.origin !== location.origin || e.source !== parent || e.data?.type !== 'speaking') return;
-    speakingSource = e.data.source === 'real' ? 'real' : 'random';
+  // 設定画面から、発話の見せ方と、縮めるかどうか (枠の中) や背景 (別ウィンドウ) を受け取る
+  const receive = (data) => {
+    if (data?.type !== 'preview') return;
+    speakingSource = data.source === 'real' ? 'real' : 'random';
     speakingModes.clear();
-    for (const [id, mode] of Object.entries(e.data.modes)) if (mode === 'on' || mode === 'off') speakingModes.set(id, mode);
+    for (const [id, mode] of Object.entries(data.modes)) if (mode === 'on' || mode === 'off') speakingModes.set(id, mode);
+    if (inFrame) fit = data.fit !== false;
+    if (previewChannel && typeof data.background === 'string') document.documentElement.style.background = data.background;
     update();
+  };
+  addEventListener('message', (e) => {
+    if (inFrame && e.origin === location.origin && e.source === parent) receive(e.data);
   });
+  if (previewChannel) {
+    document.title = 'プレビュー - voice-overlay';
+    previewChannel.onmessage = (e) => receive(e.data);
+    previewChannel.postMessage({ type: 'ready' });
+  }
   // クリックした人を設定画面で編集できるようにし、右クリックでメニューを出す。仮の参加者は編集できない
   document.head.append(Object.assign(document.createElement('style'), { textContent: 'li[data-userid]:not([data-userid="1"],[data-userid="2"],[data-userid="3"]) { cursor: pointer; }' }));
   list.addEventListener('click', (e) => {
     const li = e.target.closest('li');
-    if (li && state.members.length) parent.postMessage({ type: 'edit', id: li.dataset.userid }, location.origin);
+    if (li && state.members.length) tellSettings({ type: 'edit', id: li.dataset.userid });
   });
   dragInPreview();
   addEventListener('contextmenu', (e) => {
     e.preventDefault();
     const li = e.target.closest('li');
-    if (li && state.members.length) parent.postMessage({ type: 'menu', id: li.dataset.userid, x: e.clientX, y: e.clientY }, location.origin);
+    // メニューは設定画面の上に出すので、枠の中の見本でだけ開く
+    if (li && state.members.length && inFrame) tellSettings({ type: 'menu', id: li.dataset.userid, x: e.clientX, y: e.clientY });
   });
 }
 
@@ -686,7 +705,7 @@ function dragInPreview() {
       const stop = (e) => e.stopPropagation();
       addEventListener('click', stop, true);
       setTimeout(() => removeEventListener('click', stop, true));
-      if (e.type === 'pointerup') parent.postMessage({ type: 'move', id: li.dataset.userid, ...drop }, location.origin);
+      if (e.type === 'pointerup') tellSettings({ type: 'move', id: li.dataset.userid, ...drop });
     };
     addEventListener('pointermove', move);
     addEventListener('pointerup', end);

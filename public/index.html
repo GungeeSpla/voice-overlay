@@ -62,6 +62,11 @@ body { background-color: initial; font-family: var(--font-primary), sans-serif; 
 :where(.vo_align_bottom) .Voice_voiceStates__a121W { align-content: flex-end; }
 :where(.vo_align_center.vo_direction_column) .Voice_voiceStates__a121W { justify-content: center; }
 :where(.vo_align_bottom.vo_direction_column) .Voice_voiceStates__a121W { justify-content: flex-end; }
+/* 横の位置は、縦並びでは align-items、横並びでは justify-content になる */
+:where(.vo_justify_center.vo_direction_column) .Voice_voiceStates__a121W { align-items: center; }
+:where(.vo_justify_right.vo_direction_column) .Voice_voiceStates__a121W { align-items: flex-end; }
+:where(.vo_justify_center.vo_direction_row) .Voice_voiceStates__a121W { justify-content: center; }
+:where(.vo_justify_right.vo_direction_row) .Voice_voiceStates__a121W { justify-content: flex-end; }
 
 :where(.vo_shape_rounded) .Voice_avatar__htiqH { border-radius: 18%; }
 :where(.vo_shape_square) .Voice_avatar__htiqH { border-radius: 0; }

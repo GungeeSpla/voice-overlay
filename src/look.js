@@ -4,6 +4,7 @@ export const DEFAULT_LOOK = {
   enabled: false, // false なら StreamKit と同じ見た目
   direction: 'column', // column (縦) | row (横)
   align: 'top', // 画面の中での縦の位置: top | center | bottom
+  justify: 'left', // 画面の中での横の位置: left | center | right
   shape: 'circle', // circle | rounded | square | tall | standing (登録した画像を切り抜かない)
   size: 56,
   gap: 8,
@@ -44,6 +45,7 @@ export const LOOK_VALIDATORS = {
   enabled: isBoolean,
   direction: oneOf('column', 'row'),
   align: oneOf('top', 'center', 'bottom'),
+  justify: oneOf('left', 'center', 'right'),
   shape: oneOf('circle', 'rounded', 'square', 'tall', 'standing'),
   size: range(20, 1000),
   gap: range(0, 200),

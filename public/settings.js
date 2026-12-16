@@ -248,8 +248,24 @@ const previewSpeaking = new Map(); // id → 'on' | 'off'。ないときは全�
 let previewSource = localStorage.getItem('previewSource') === 'real' ? 'real' : 'random';
 // 固定しない人は、全体の設定 (デモか実際の通話) に従う
 const SPEAKING_MODES = { on: '話している', off: '話していない', auto: '固定しない' };
+// 別ウィンドウのプレビューとは、同じ名前のチャンネルでやり取りする。設定画面を開き直してもつながる
+const previewChannel = new BroadcastChannel('voice-overlay-preview');
+// プレビューの大きさ。OBS のブラウザソースと同じ幅と高さを入れると、同じ範囲が映る。null なら枠いっぱい
+const PREVIEW_SIZE = { min: 100, max: 3840 };
+const validSize = (n) => Number.isInteger(n) && n >= PREVIEW_SIZE.min && n <= PREVIEW_SIZE.max;
+let previewSize = (() => {
+  try {
+    const { width, height } = JSON.parse(localStorage.getItem('previewSize'));
+    return validSize(width) && validSize(height) ? { width, height } : null;
+  } catch {
+    return null;
+  }
+})();
 function sendPreviewSpeaking() {
-  $('preview').contentWindow.postMessage({ type: 'speaking', source: previewSource, modes: Object.fromEntries(previewSpeaking) }, location.origin);
+  const message = { type: 'preview', source: previewSource, modes: Object.fromEntries(previewSpeaking) };
+  // 大きさを指定したときは OBS と同じに見せるため、はみ出しても縮めない
+  $('preview').contentWindow.postMessage({ ...message, fit: !previewSize }, location.origin);
+  previewChannel.postMessage({ ...message, background: getComputedStyle($('preview')).background });
 }
 $('preview').addEventListener('load', sendPreviewSpeaking); // 読み込み直したプレビューにも伝える
 radioGroup($('previewSource'), {
@@ -267,6 +283,7 @@ const PREVIEW_BACKS = { dark: '暗い背景', light: '明るい背景', checker:
 const showBack = (value) => {
   $('preview').className = value === 'dark' ? '' : value;
   localStorage.setItem('previewBack', value);
+  sendPreviewSpeaking(); // 別ウィンドウの背景もそろえる
 };
 const savedBack = Object.hasOwn(PREVIEW_BACKS, localStorage.getItem('previewBack')) ? localStorage.getItem('previewBack') : 'dark';
 radioGroup($('previewBack'), {
@@ -571,6 +588,8 @@ const FIGURES = {
   // 小さく出すので、枠と中身の帯だけで描く
   align: Object.fromEntries(Object.entries({ top: 7, center: 15, bottom: 23 }).map(([value, y]) => [value,
     `<rect x="3" y="3" width="34" height="34" rx="7" opacity=".3"/><rect x="10" y="${y}" width="20" height="10" rx="3"/>`])),
+  justify: Object.fromEntries(Object.entries({ left: 7, center: 15, right: 23 }).map(([value, x]) => [value,
+    `<rect x="3" y="3" width="34" height="34" rx="7" opacity=".3"/><rect x="${x}" y="10" width="10" height="20" rx="3"/>`])),
   shape: {
     circle: person(20, 20, 14),
     rounded: '<rect x="6" y="6" width="28" height="28" rx="7"/>',
@@ -617,6 +636,7 @@ const LOOK_GROUPS = {
   レイアウト: [
     ['並び', [{ key: 'direction', choices: { column: '縦並び', row: '横並び' }, small: true }]],
     ['縦の位置', [{ key: 'align', choices: { top: '上', center: '中央', bottom: '下' }, small: true }]],
+    ['横の位置', [{ key: 'justify', choices: { left: '左', center: '中央', right: '右' }, small: true }]],
     ['画像の形', [{ key: 'shape', choices: { circle: '丸', rounded: '角丸四角', square: '四角', tall: '縦長', standing: '立ち絵' } }]],
     ['大きさ', [{ key: 'size', min: 20, max: 800, unit: 'px' }]],
     ['間隔', [{ key: 'gap', min: 0, max: 100, unit: 'px' }]],
@@ -1191,37 +1211,98 @@ $('clientForm').onsubmit = async (e) => {
 
 $('resetOrder').onclick = () => post('/api/order', { people: [] });
 
-// プレビューの大きさと表示倍率を、見出しの横にいつも出す
+// プレビューの大きさと表示倍率を、見出しの横にいつも出す。
+// 倍率は、見本が立ち絵などを縮めた倍率と、指定した大きさを枠に収めるために縮めた倍率を掛けたもの
 let previewZoom = 1;
+let previewScale = 1;
 function showPreviewSize() {
-  const { clientWidth: width, clientHeight: height } = $('preview');
-  $('previewZoom').textContent = `${width}×${height}・${Math.round(previewZoom * 100)}%`;
+  const frame = $('preview');
+  const size = previewSize ?? { width: frame.clientWidth, height: frame.clientHeight };
+  // 入力している途中の欄は書き換えない
+  if (document.activeElement !== $('previewWidth')) $('previewWidth').value = size.width;
+  if (document.activeElement !== $('previewHeight')) $('previewHeight').value = size.height;
+  $('previewZoom').textContent = `${Math.round(previewScale * previewZoom * 100)}%`;
+  $('previewAuto').hidden = !previewSize;
 }
-new ResizeObserver(showPreviewSize).observe($('preview'));
+function layoutPreview() {
+  const stage = $('previewStage');
+  const frame = $('preview');
+  stage.classList.toggle('fixed', !!previewSize);
+  if (previewSize) {
+    const { width, height } = previewSize;
+    previewScale = Math.min(1, stage.clientWidth / width, stage.clientHeight / height);
+    Object.assign(frame.style, {
+      width: `${width}px`,
+      height: `${height}px`,
+      left: `${(stage.clientWidth - width * previewScale) / 2}px`,
+      top: `${(stage.clientHeight - height * previewScale) / 2}px`,
+      transform: `scale(${previewScale})`,
+    });
+  } else {
+    previewScale = 1;
+    frame.removeAttribute('style');
+  }
+  showPreviewSize();
+}
+function setPreviewSize(size) {
+  previewSize = size;
+  if (size) localStorage.setItem('previewSize', JSON.stringify(size));
+  else localStorage.removeItem('previewSize');
+  layoutPreview();
+  sendPreviewSpeaking();
+}
+for (const input of [$('previewWidth'), $('previewHeight')]) {
+  Object.assign(input, PREVIEW_SIZE);
+  input.onchange = () => {
+    const [width, height] = [$('previewWidth'), $('previewHeight')]
+      .map((field) => Math.min(PREVIEW_SIZE.max, Math.max(PREVIEW_SIZE.min, Math.round(Number(field.value)) || PREVIEW_SIZE.min)));
+    setPreviewSize({ width, height });
+  };
+}
+$('previewAuto').onclick = () => setPreviewSize(null);
+new ResizeObserver(layoutPreview).observe($('previewStage'));
+layoutPreview();
+
+// 別ウィンドウで開く。窓の中の大きさは、指定した大きさか、今のプレビューの大きさにする
+$('previewPopup').append(icon('external-link'));
+$('previewPopup').onclick = () => {
+  const { width, height } = previewSize ?? { width: $('preview').clientWidth, height: $('preview').clientHeight };
+  open('/?preview=1', 'voice-overlay-preview', `popup,width=${width},height=${height}`);
+};
 
 // プレビューでクリックした人の編集欄を開き、右クリックでメニューを出す。ドラッグで並べ替える
-addEventListener('message', (e) => {
-  if (e.origin !== location.origin) return;
+function fromPreview(data, inFrame) {
+  // 別ウィンドウが開いたら、今の見せ方を伝える
+  if (data?.type === 'ready') return sendPreviewSpeaking();
   // 大きな立ち絵などで見本を縮めているときの倍率を受け取る
-  if (e.data?.type === 'zoom' && typeof e.data.value === 'number') {
-    previewZoom = e.data.value;
+  if (data?.type === 'zoom' && typeof data.value === 'number') {
+    if (!inFrame) return;
+    previewZoom = data.value;
     showPreviewSize();
     return;
   }
-  if (!state?.people.some((p) => p.id === e.data?.id)) return;
-  if (e.data.type === 'edit') openEditor(e.data.id);
-  if (e.data.type === 'move') {
+  if (!state?.people.some((p) => p.id === data?.id)) return;
+  if (data.type === 'edit') {
+    openEditor(data.id);
+    if (!inFrame) focus();
+  }
+  if (data.type === 'move') {
     // 見本の上で、誰の前か後ろに落としたかを受け取る
-    const person = state.people.find((p) => p.id === e.data.id);
+    const person = state.people.find((p) => p.id === data.id);
     const ids = groupOf(person).map((p) => p.id).filter((id) => id !== person.id);
-    const target = ids.indexOf(e.data.before ?? e.data.after);
-    if (target >= 0) moveWithin(person.id, e.data.before ? target : target + 1);
+    const target = ids.indexOf(data.before ?? data.after);
+    if (target >= 0) moveWithin(person.id, data.before ? target : target + 1);
   }
-  if (e.data.type === 'menu') {
+  // メニューはこの画面に出すので、枠の中のプレビューからだけ受け取る。枠を縮めているときは位置も縮める
+  if (data.type === 'menu' && inFrame) {
     const frame = $('preview').getBoundingClientRect();
-    openMenu(e.data.id, frame.left + e.data.x, frame.top + e.data.y);
+    openMenu(data.id, frame.left + data.x * previewScale, frame.top + data.y * previewScale);
   }
+}
+addEventListener('message', (e) => {
+  if (e.origin === location.origin && e.source === $('preview').contentWindow) fromPreview(e.data, true);
 });
+previewChannel.onmessage = (e) => fromPreview(e.data, false);
 
 const events = new EventSource('/settings/events');
 // 通話にいない人も、ユーザー ID を入れて追加し、前もって設定できるようにする

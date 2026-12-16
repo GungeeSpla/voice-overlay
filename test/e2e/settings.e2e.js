@@ -46,10 +46,11 @@ class Page {
   dialogs = [];
   events = new Map(); // 通知の名前 -> 受け取る関数
 
-  static async open(port) {
+  /** url を含むページにつなぐ。省くと最初のページ */
+  static async open(port, url = '') {
     const targets = await (await fetch(`http://127.0.0.1:${port}/json`)).json();
     const page = new Page();
-    page.#ws = new WebSocket(targets.find((t) => t.type === 'page').webSocketDebuggerUrl);
+    page.#ws = new WebSocket(targets.find((t) => t.type === 'page' && t.url.includes(url)).webSocketDebuggerUrl);
     await new Promise((resolve) => { page.#ws.onopen = resolve; });
     page.#ws.onmessage = (e) => {
       const message = JSON.parse(e.data);
@@ -91,6 +92,7 @@ let chrome;
 let profile;
 let page;
 let base;
+let debugPort;
 
 before(async () => {
   if (skip) return;
@@ -102,7 +104,8 @@ before(async () => {
   chrome = spawn(chromePath, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run', 'about:blank'], { stdio: 'ignore' });
   const portFile = path.join(profile, 'DevToolsActivePort');
   await until(() => fs.existsSync(portFile) && fs.readFileSync(portFile, 'utf8').includes('\n'), 'Chrome の起動', 10000);
-  page = await Page.open(fs.readFileSync(portFile, 'utf8').split('\n')[0]);
+  debugPort = fs.readFileSync(portFile, 'utf8').split('\n')[0];
+  page = await Page.open(debugPort);
   await page.send('Emulation.setDeviceMetricsOverride', { width: 1180, height: 900, deviceScaleFactor: 1, mobile: false });
   await page.send('Page.navigate', { url: `${base}/settings` });
   await until(() => page.read(`document.querySelectorAll('#inCall > .card').length === 4`), '参加者の表示');
@@ -123,12 +126,16 @@ const PREVIEW = `document.querySelector('#preview')`;
 const PREVIEW_ROW = (name) => `[...${PREVIEW}.contentDocument.querySelectorAll('li[data-userid]')].find((l) => l.textContent === ${JSON.stringify(name)})`;
 const MENU_ITEM = (text) => `[...document.querySelectorAll('.menu button')].find((b) => b.textContent === ${JSON.stringify(text)})`;
 
-/** 要素の中心の、ページ上の座標。プレビューの中の要素は iframe の位置を足す */
+/** 要素の中心の、ページ上の座標。プレビューの中の要素は iframe の位置を足し、縮めている倍率を掛ける。
+    画面の外にある要素は、人が操作するときと同じように見えるところまでスクロールする */
 async function center(expression, inPreview = false) {
   return page.read(`(() => {
-    const r = (${expression}).getBoundingClientRect();
+    const el = ${expression};
+    if (!${inPreview}) el.scrollIntoView({ block: 'nearest' });
+    const r = el.getBoundingClientRect();
     const f = ${inPreview} ? ${PREVIEW}.getBoundingClientRect() : { left: 0, top: 0 };
-    return [f.left + r.left + r.width / 2, f.top + r.top + r.height / 2];
+    const scale = ${inPreview} ? f.width / ${PREVIEW}.offsetWidth : 1;
+    return [f.left + (r.left + r.width / 2) * scale, f.top + (r.top + r.height / 2) * scale];
   })()`);
 }
 
@@ -322,8 +329,9 @@ test('プレビューの背景を選べ、開き直しても覚えている', { 
 });
 
 test('プレビューの大きさと倍率をいつも出し、収まらないときは縮小した倍率を出す', { skip }, async () => {
-  const zoom = () => page.read(`/・(\\d+)%$/.exec(document.querySelector('#previewZoom').textContent)?.[1] ?? null`);
-  assert.match(await page.read(`document.querySelector('#previewZoom').textContent`), /^\d+×\d+・100%$/);
+  const zoom = () => page.read(`/^(\\d+)%$/.exec(document.querySelector('#previewZoom').textContent)?.[1] ?? null`);
+  assert.equal(await page.read(`document.querySelector('#previewWidth').value === String(${PREVIEW}.clientWidth)`), true);
+  assert.equal(await page.read(`document.querySelector('#previewHeight').value === String(${PREVIEW}.clientHeight)`), true);
   assert.equal(await zoom(), '100');
   const mode = (text) => `[...document.querySelectorAll('#lookMode label')].find((l) => l.textContent === ${JSON.stringify(text)})`;
   await click(await center(`document.querySelector('#tab-design')`));
@@ -371,6 +379,93 @@ test('マウスで選んだ後は、撮影のキーを押してもフォーカ�
   await key('ArrowRight', 'ArrowRight', 39); // キーボードで動かしたら、移った先に出す
   assert.notEqual(await page.read(`getComputedStyle(document.querySelector('#previewSource label:has(:focus)')).outlineStyle`), 'none');
   await click(await center(label)); // デモに戻す
+});
+
+test('プレビューの幅と高さを指定でき、枠に収まるように縮めて出す。自動に戻せる', { skip }, async () => {
+  const type = async (selector, text) => {
+    await click(await center(`document.querySelector('${selector}')`));
+    await key('a', 'KeyA', 65, 2); // Ctrl+A
+    await page.send('Input.insertText', { text });
+    await key('Tab', 'Tab', 9); // 欄から離れると確定する
+  };
+  await type('#previewWidth', '1920');
+  await type('#previewHeight', '1080');
+  await until(() => page.read(`${PREVIEW}.contentWindow.innerWidth === 1920 && ${PREVIEW}.contentWindow.innerHeight === 1080`), '指定した大きさになる');
+  // 枠より大きいので縮めて出し、枠からはみ出さない
+  const scaled = await page.read(`(() => {
+    const f = ${PREVIEW}.getBoundingClientRect();
+    const stage = document.querySelector('#previewStage').getBoundingClientRect();
+    return { zoom: document.querySelector('#previewZoom').textContent, ratio: f.width / 1920, inside: f.left >= stage.left - 0.5 && f.right <= stage.right + 0.5 && f.bottom <= stage.bottom + 0.5 };
+  })()`);
+  assert.equal(scaled.inside, true);
+  assert.equal(scaled.zoom, `${Math.round(scaled.ratio * 100)}%`);
+  assert.ok(scaled.ratio < 1);
+  assert.equal(await page.read(`document.querySelector('#previewAuto').hidden`), false);
+
+  // 縮めていても、右クリックのメニューはそのアイコンの位置に出る
+  const [x, y] = await center(PREVIEW_ROW('りんご'), true);
+  await click([x, y], 'right');
+  await until(() => page.read(`!document.querySelector('.menu').hidden`), 'メニューが開く'); // プレビューからの知らせは後から届く
+  const at = await page.read(`(() => { const r = document.querySelector('.menu').getBoundingClientRect(); return [r.left, r.top]; })()`);
+  assert.ok(Math.abs(at[0] - x) < 2 && Math.abs(at[1] - y) < 2, `メニューの位置 ${at} と ${[x, y]}`);
+  await key('Escape', 'Escape', 27);
+
+  // 開き直しても覚えている
+  await page.send('Page.reload');
+  await until(() => page.read(`document.querySelectorAll('#inCall > .card').length === 4`), '参加者の表示');
+  await until(() => page.read(`${PREVIEW}.contentWindow.innerWidth === 1920`), '開き直しても同じ大きさ');
+
+  await click(await center(`document.querySelector('#previewAuto')`));
+  await until(() => page.read(`${PREVIEW}.offsetWidth === document.querySelector('#previewStage').clientWidth`), '枠いっぱいに戻る');
+  assert.equal(await page.read(`document.querySelector('#previewZoom').textContent`), '100%');
+  assert.equal(await page.read(`document.querySelector('#previewAuto').hidden`), true);
+});
+
+test('プレビューを別ウィンドウで開け、背景と編集がつながる', { skip }, async () => {
+  await click(await center(`document.querySelector('#previewPopup')`));
+  await until(() => fetch(`http://127.0.0.1:${debugPort}/json`).then((r) => r.json()).then((list) => list.some((t) => t.type === 'page' && t.url.includes('/?preview=1'))), '別ウィンドウが開く');
+  const popup = await Page.open(debugPort, '/?preview=1');
+  try {
+    await until(() => popup.read(`document.querySelectorAll('li[data-userid]').length === 4`), '別ウィンドウに参加者が出る');
+    assert.equal(await popup.read('document.title'), 'プレビュー - voice-overlay');
+    // 背景を変えると、別ウィンドウにも反映される
+    const back = (value) => `document.querySelector('#previewBack input[value=${value}]').parentElement`;
+    await click(await center(back('checker')));
+    await until(() => popup.read(`getComputedStyle(document.documentElement).backgroundImage.includes('conic-gradient')`), '別ウィンドウの背景が変わる');
+    await click(await center(back('dark')));
+    // 別ウィンドウのアイコンをクリックすると、設定画面で編集欄が開く
+    const [x, y] = await popup.read(`(() => { const r = [...document.querySelectorAll('li[data-userid]')].find((l) => l.textContent === 'りんご').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
+    for (const type of ['mousePressed', 'mouseReleased']) await popup.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mousePressed' ? 1 : 0, clickCount: 1 });
+    await until(() => page.read(`document.querySelector('.editor-head')?.textContent === 'りんご'`), '編集欄が開く');
+    await click(await center(`document.querySelector('.editor [aria-label="閉じる"]')`));
+    assert.deepEqual(popup.errors, []);
+  } finally {
+    await popup.send('Page.close');
+    popup.close();
+  }
+});
+
+test('横の位置を中央や右にすると、プレビューの参加者が寄る', { skip }, async () => {
+  const mode = (text) => `[...document.querySelectorAll('#lookMode label')].find((l) => l.textContent === ${JSON.stringify(text)})`;
+  const justify = (text) => `[...document.querySelectorAll('input[name=justify]')].find((input) => input.parentElement.textContent === ${JSON.stringify(text)}).parentElement`;
+  // 参加者の右端と、見本の右端の差
+  const gap = () => page.read(`(() => {
+    const doc = ${PREVIEW}.contentDocument;
+    const right = Math.max(...[...doc.querySelectorAll('li[data-userid]')].map((li) => li.getBoundingClientRect().right));
+    return Math.round(doc.documentElement.clientWidth - right);
+  })()`);
+  await click(await center(`document.querySelector('#tab-design')`));
+  await click(await center(mode('カスタマイズ')));
+  await until(() => page.read(`!document.querySelector('#lookFields').hidden`), 'カスタマイズの項目が出る');
+  const left = await gap();
+  await click(await center(justify('右')));
+  await until(async () => (await gap()) < 40, '右に寄る');
+  await click(await center(justify('中央')));
+  await until(async () => { const g = await gap(); return g > 40 && g < left; }, '中央に寄る');
+  await click(await center(justify('左')));
+  await until(async () => (await gap()) === left, '左に戻る');
+  await click(await center(mode('標準')));
+  await click(await center(`document.querySelector('#tab-people')`));
 });
 
 test('保存していないデザインがあるときは、プリセットを適用する前に保存するか聞く', { skip }, async () => {
