@@ -11,7 +11,7 @@ Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 $image = New-Object System.IO.MemoryStream(, [Convert]::FromBase64String($env:VOICE_OVERLAY_ICON))
 $tray = New-Object System.Windows.Forms.NotifyIcon
 $tray.Icon = [System.Drawing.Icon]::FromHandle((New-Object System.Drawing.Bitmap($image)).GetHicon())
-$tray.Text = 'Discordオーバーレイを同じURLで済ませるやつ'
+$tray.Text = '通話オーバーレイを同じURLで済ませるやつ'
 $tray.ContextMenuStrip = New-Object System.Windows.Forms.ContextMenuStrip
 $tray.ContextMenuStrip.Items.Add('設定画面を開く').add_Click({ [Console]::Out.WriteLine('open') })
 $tray.ContextMenuStrip.Items.Add('終了').add_Click({ [Console]::Out.WriteLine('quit') })

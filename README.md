@@ -1,4 +1,4 @@
-# Discordオーバーレイを同じURLで済ませるやつ
+# 通話オーバーレイを同じURLで済ませるやつ
 
 OBS StudioでDiscordの通話アイコンを表示する際に便利なアプリです。公式の[StreamKit](https://streamkit.discord.com/overlay)はサーバーごとにURLを変える必要がありますが、このアプリを使えば同じURLを使い回せます。
 

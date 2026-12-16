@@ -85,6 +85,6 @@ voice-overlayはコード署名を付けていないため、ウイルス対策�
 
 ## お問い合わせの際に
 
-`%APPDATA%\voice-overlay`にある`log.txt`と、設定画面の表示内容をお知らせください。
+不具合の報告や質問は、X（[@GungeeX](https://x.com/GungeeX)）までお送りください。その際、`%APPDATA%\voice-overlay`にある`log.txt`と、設定画面の表示内容をお知らせください。
 
 同じフォルダにある`tokens.json`には、Discordの認証情報が含まれています。**絶対に他人に渡さないでください。**
