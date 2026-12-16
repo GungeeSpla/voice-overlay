@@ -478,12 +478,12 @@ test('保存していないデザインがあるときは、プリセットを�
   await click(await center(mode('カスタマイズ')));
   await until(() => page.read(`!document.querySelector('#lookFields').hidden`), 'カスタマイズの項目が出る');
 
-  // デフォルトのままなら聞かない
+  // 基本のままなら聞かない
   await click(await center(tile('横並び')));
   await until(direction, '横並びになる');
   assert.equal(await dialogOpen(), false);
-  await click(await center(tile('デフォルト')));
-  await until(async () => !(await direction()), 'デフォルトに戻る');
+  await click(await center(tile('基本')));
+  await until(async () => !(await direction()), '基本に戻る');
 
   // 編集すると聞く。切り替えないなら何も変えない
   await click(await center(align('中央')));
@@ -511,9 +511,9 @@ test('保存していないデザインがあるときは、プリセットを�
   await until(async () => !(await direction()), '保存したプリセットに戻る');
   assert.equal(await dialogOpen(), false);
 
-  // 後片付け: 保存せずに切り替えも確かめてから、デフォルトと標準に戻す
+  // 後片付け: 保存せずに切り替えも確かめてから、基本と標準に戻す
   await click(await center(align('下'))); // どのプリセットとも違う形にする
-  await click(await center(tile('デフォルト')));
+  await click(await center(tile('基本')));
   await until(dialogOpen, '確認が出る（後片付け）');
   await click(await center(`document.querySelector('#dialogDiscard')`));
   await until(async () => !(await dialogOpen()), '保存せずに切り替える');
@@ -532,7 +532,7 @@ test('名前を付けて保存した後も保存ボタンが残り、選択中�
   await click(await center(mode('カスタマイズ')));
   await until(() => page.read(`!document.querySelector('#lookFields').hidden`), 'カスタマイズの項目が出る');
 
-  // デフォルトと同じデザインのまま、名前を付けて保存する
+  // 基本と同じデザインのまま、名前を付けて保存する
   await click(await center(saveButton));
   await page.send('Input.insertText', { text: '同じ' });
   await click(await center(`document.querySelector('#presetForm .primary')`));
@@ -541,8 +541,8 @@ test('名前を付けて保存した後も保存ボタンが残り、選択中�
   await sleep(500);
   await until(async () => (await current()) === '同じ', '保存したものだけが選択中になる');
 
-  await click(await center(tile('デフォルト')));
-  await until(async () => (await current()) === 'デフォルト', 'デフォルトだけが選択中になる');
+  await click(await center(tile('基本')));
+  await until(async () => (await current()) === '基本', '基本だけが選択中になる');
 
   await click(await center(`document.querySelector('[aria-label="同じを削除"]')`));
   await until(() => page.read(`!document.querySelector('[aria-label="同じを削除"]')`), '保存したプリセットを消す');

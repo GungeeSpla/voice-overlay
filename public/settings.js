@@ -604,6 +604,8 @@ function renderPeople() {
 
 // 選択肢の図。40 x 40。主役は塗り、脇役は薄い塗りで描き、線は使わない
 const person = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}"/>`;
+// 中心が (20, 20) の輪。fill-rule="evenodd" で内側を抜く
+const ring = (r1, r2) => `M20 ${20 - r2}a${r2} ${r2} 0 1 0 0 ${r2 * 2}a${r2} ${r2} 0 1 0 0 ${-r2 * 2}zM20 ${20 - r1}a${r1} ${r1} 0 1 0 0 ${r1 * 2}a${r1} ${r1} 0 1 0 0 ${-r1 * 2}z`;
 const bar = (x, y, w, h = 5) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${h / 2}" opacity=".4"/>`;
 const FIGURES = {
   direction: {
@@ -630,11 +632,11 @@ const FIGURES = {
     sway: '<rect x="12" y="8" width="16" height="24" rx="8" opacity=".3" transform="rotate(14 20 36)"/><rect x="12" y="8" width="16" height="24" rx="8" transform="rotate(-14 20 36)"/>',
     // もこもこは、横に膨らんだ形と縦に伸びた薄い形を重ねる
     puff: '<ellipse cx="20" cy="20" rx="10" ry="14" opacity=".3"/><ellipse cx="20" cy="22" rx="14" ry="11"/>',
-    // 波紋は、広がっていく円を薄い色の重なりで描く
-    ripple: `<circle cx="20" cy="20" r="18" opacity=".15"/><circle cx="20" cy="20" r="14.5" opacity=".3"/>${person(20, 20, 10)}`,
+    // 波紋は、すき間をあけた太い輪を外ほど薄く重ねる。点滅 (光の円) と見分けられるようにする
+    ripple: `${person(20, 20, 8)}<path fill-rule="evenodd" d="${ring(11, 14)}" opacity=".5"/><path fill-rule="evenodd" d="${ring(16.5, 19.5)}" opacity=".22"/>`,
     zoomIn: `${person(20, 20, 11)}<path d="M3 3h8L3 11zM37 3v8L29 3zM3 37v-8l8 8zM37 37h-8l8-8z" opacity=".4"/>`,
-    // 乱ズームは、四隅の矢印の大きさをばらばらにする
-    zoom: `${person(20, 20, 11)}<path d="M3 3h10L3 13zM37 3v5L32 3zM3 37v-7l7 7zM37 37h-11l11-11z" opacity=".4"/>`,
+    // 乱ズームは、外向きと内向きの矢印を交互に置いて、拡大と縮小をくり返すことを表す
+    zoom: `${person(20, 20, 11)}<path d="M3 3h8L3 11zM37 37h-8l8-8zM28 4l8 8h-8zM4 28h8v8z" opacity=".4"/>`,
   },
   // 名前の帯を主役にして、アイコンは薄く描く
   namePlace: {
@@ -685,7 +687,7 @@ const LOOK_GROUPS = {
       choices: { cut: 'すぐ切り替え', fade: 'フェード', lipSync: '口パク' },
       read: (look) => (look.lipSync ? 'lipSync' : look.imageFade ? 'fade' : 'cut'),
       write: (value) => ({ lipSync: value === 'lipSync', imageFade: value === 'fade' }),
-    }], undefined, '発話中の画像を設定したユーザーに使われます。'],
+    }], undefined, '発話中の画像を登録したユーザーに使われます。'],
     ['表示する人', [{ key: 'visible', choices: { all: '全員', speaking: '話している人のみ', latest: '最新の発話者のみ' } }], undefined, '「最新の発話者のみ」は、話している人のうち、最後に話し始めた1人だけを表示します。'],
     ['話していない人', [{ key: 'silent', choices: { show: 'そのまま', dim: '暗くする', translucent: '半透明' } }], (look) => look.visible === 'all'],
   ],
@@ -696,7 +698,7 @@ const LOOK_GROUPS = {
   名前: [
     ['名前の表示', [{ key: 'names', toggle: true }]],
     ['配置', [{ key: 'namePlace', choices: { right: '横', below: '縦', inside: '帯', around: '円弧' } }], (look) => look.names, '「円弧」は、画像の形が丸のときだけ使えます。'],
-    ['スタイル', [{ key: 'nameStyle', choices: { rounded: '角丸背景', capsule: 'カプセル型背景', outline: '縁取り', text: '文字のみ' } }], (look) => look.names],
+    ['スタイル', [{ key: 'nameStyle', choices: { rounded: '角丸背景', capsule: 'カプセル型背景', outline: '文字の縁取り', text: '文字のみ' } }], (look) => look.names],
     ['フォント', [{ key: 'nameFont', font: true }], (look) => look.names && state.canListFonts],
     // アイコンに重ねるときは、帯ごと大きさを変えるので % で指定する
     ['文字', [
@@ -704,7 +706,8 @@ const LOOK_GROUPS = {
       { key: 'nameSize', min: 8, max: 60, unit: 'px', when: (look) => !onIcon(look) },
       { key: 'nameInnerScale', min: 50, max: 200, step: 5, unit: '%', when: onIcon },
     ], (look) => look.names],
-    ['背景・縁取り', [{ key: 'nameBackColor', color: true }, { key: 'nameBackOpacity', min: 0, max: 100, unit: '%' }], (look) => look.names && look.nameStyle !== 'text'],
+    ['背景・縁取り', [{ key: 'nameBackColor', color: true }], (look) => look.names && look.nameStyle !== 'text'],
+    ['不透明度', [{ key: 'nameBackOpacity', min: 0, max: 100, unit: '%' }], (look) => look.names && look.nameStyle !== 'text'],
     ['位置（左右）', [{ key: 'nameX', min: -200, max: 200, unit: 'px' }], (look) => look.names && !(look.namePlace === 'around' && look.shape === 'circle')],
     ['位置（上下）', [{ key: 'nameY', min: -200, max: 200, unit: 'px' }], (look) => look.names && !(look.namePlace === 'around' && look.shape === 'circle')],
   ],
@@ -948,7 +951,8 @@ const updateLookMode = radioGroup($('lookMode'), {
 
 // 組み込みのプリセット。書いていない項目は初期値にする
 const PRESETS = {
-  デフォルト: {},
+  // 標準 (StreamKit Overlay と同じ見た目) と紛らわしくないように、「デフォルト」とは呼ばない
+  基本: {},
   横並び: { direction: 'row', shape: 'rounded', gap: 12, nameStyle: 'capsule', namePlace: 'below' },
   立ち絵: { direction: 'row', align: 'bottom', shape: 'standing', size: 300, outline: false, glow: true, motion: 'bounce', imageFade: true, enterFade: true, namePlace: 'below' },
   発話者のみ: { size: 80, motion: 'bounce', visible: 'speaking', enterFade: true },
@@ -957,7 +961,7 @@ const PRESETS = {
 
 // プリセットの図。40 x 40。ほかの選択肢の図と同じく、主役は塗り、脇役は薄い塗りで描く
 const PRESET_FIGURES = {
-  デフォルト: [8, 20, 32].map((y) => person(10, y, 5) + bar(18, y - 2.5, 18)).join(''),
+  基本: [8, 20, 32].map((y) => person(10, y, 5) + bar(18, y - 2.5, 18)).join(''),
   横並び: [4, 15.5, 27].map((x) => `<rect x="${x}" y="11" width="9" height="9" rx="2.5"/>${bar(x, 24, 9, 4)}`).join(''),
   立ち絵: [8, 20, 32].map((x) => `${person(x, 17, 3.5)}<rect x="${x - 4}" y="22" width="8" height="14" rx="3"/>`).join(''),
   発話者のみ: `<circle cx="20" cy="17" r="13" opacity=".25"/>${person(20, 17, 9)}${bar(12, 32, 16)}`,

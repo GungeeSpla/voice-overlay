@@ -50,7 +50,7 @@
   .color:hover { border-color: var(--sub); }
   .color input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
   .color .swatch { width: 22px; height: 22px; border-radius: 5px; box-shadow: inset 0 0 0 1px rgb(127 127 127 / .35); }
-  .color .code { font-size: 12px; font-variant-numeric: tabular-nums; }
+  .color .code { min-width: 52px; font-size: 12px; font-variant-numeric: tabular-nums; }
   input[type=checkbox] { accent-color: var(--accent-fill); }
   select { min-width: 160px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--base); color: inherit; font: inherit; }
   .hint { margin-top: 4px; font-size: 12px; }
@@ -93,7 +93,9 @@
   .preview-head h2 { padding: 0; }
   .preview-head > div { display: flex; gap: 8px; align-items: center; }
   .preview-size { display: inline-flex; gap: 4px; align-items: center; color: var(--sub); font-size: 12px; font-variant-numeric: tabular-nums; }
-  .preview-size input[type=number] { width: 66px; padding: 2px 4px; color: var(--text); font-size: 12px; }
+  /* 幅が460pxのときも見出しが1行に収まるように、数値の欄は増減のボタンを出さずに狭くする */
+  .preview-size input[type=number] { width: 46px; padding: 2px 4px; color: var(--text); font-size: 12px; text-align: center; appearance: textfield; }
+  .preview-size input[type=number]::-webkit-inner-spin-button { appearance: none; }
   #previewZoom { min-width: 36px; text-align: right; }
   .preview-head .button { padding: 3px 8px; font-size: 12px; }
   .preview-head .button .icon { width: 14px; height: 14px; }
@@ -236,7 +238,11 @@
   .dialog-buttons { justify-content: flex-end; margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); }
   #undoLook { margin-left: auto; }
   .slider { display: flex; gap: 12px; align-items: center; flex: 1 1 220px; max-width: 400px; }
+  /* 色の欄が前にある行も、数値の欄の右端をほかの行とそろえる */
+  .fields > div:has(> .color + .slider) { max-width: 400px; }
   .slider .number { display: inline-flex; gap: 4px; align-items: center; color: var(--sub); font-size: 12px; }
+  /* 単位の幅がそろわないと、数値の欄の位置が行ごとにずれる */
+  .slider .number > span { min-width: 1.5em; }
 
   .switch { display: inline-flex; gap: 8px; align-items: center; margin-right: 8px; border-radius: 999px; }
   .switch input { appearance: none; position: relative; width: 38px; height: 22px; margin: 0; border-radius: 999px; background: var(--sub); cursor: pointer; }
