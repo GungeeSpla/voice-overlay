@@ -28,7 +28,7 @@ Discordの仕様上、ボイスチャットの情報を取得するアプリケ�
 プログラミングの知識は必要ありません。括弧内は英語版の表記です。
 
 1. [Discord Developer Portal](https://discord.com/developers/applications)を開き、普段使用しているDiscordのアカウントでログインします。
-2. 右上の**New Application**を押し、名前（例: `my-voice-overlay`）を入力して**Create**を押します。Teamの選択欄がある場合は**Personal**のままにします。
+2. 右上の**作成**（New Application）を押し、名前（例: `my-voice-overlay`）を入力して作成します。Teamの選択欄がある場合は**Personal**のままにします。
 3. 左のメニューから**OAuth2**を開き、次のように設定します。
    1. **クライアントID**（Client ID）をコピーして控えておきます。
    2. **公開クライアント**（Public Client）をオンにします。
