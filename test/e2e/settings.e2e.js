@@ -692,11 +692,19 @@ test('画像のファイルを枠にドロップして登録できる', { skip }
   await page.read(`${SLOT}.scrollIntoView({ block: 'center' })`);
   const [x, y] = await center(SLOT);
   const data = { items: [], files: [path.resolve('public/tray.png')], dragOperationsMask: 1 };
-  for (const type of ['dragEnter', 'dragOver']) await page.send('Input.dispatchDragEvent', { type, x, y, data });
-  assert.equal(await page.read(`${SLOT}.classList.contains('dropping')`), true, 'ドロップできる枠が目立つ');
+  const hints = `[...document.querySelectorAll('.editor .slot .drop-hint')].map((hint) => getComputedStyle(hint).display)`;
+  assert.deepEqual(await page.read(hints), ['none', 'none', 'none'], 'ドラッグしていないときは目立たせない');
+  // 枠の外にファイルを持ってきた時点で、落とせる枠がすべて目立つ
+  for (const type of ['dragEnter', 'dragOver']) await page.send('Input.dispatchDragEvent', { type, x, y: y - 120, data });
+  assert.deepEqual(await page.read(hints), ['grid', 'grid', 'grid'], 'ドラッグ中は落とせる枠をすべて目立たせる');
+  assert.equal(await page.read(`${SLOT}.classList.contains('dropping')`), false);
+  // 本物のドラッグでは dragover がカーソルの位置で続けて届く。1回だけでは枠に印が付かなかったので、2回送る
+  for (let i = 0; i < 2; i++) await page.send('Input.dispatchDragEvent', { type: 'dragOver', x, y, data });
+  assert.equal(await page.read(`${SLOT}.classList.contains('dropping')`), true, '重ねている枠を塗りつぶす');
   await page.send('Input.dispatchDragEvent', { type: 'drop', x, y, data });
   await until(() => page.read(`Boolean(${SLOT}.querySelector('img[src^="/images/"]'))`), '画像が登録される');
   assert.equal(await page.read(`${SLOT}.classList.contains('dropping')`), false);
+  assert.deepEqual(await page.read(hints), ['none', 'none', 'none'], 'ドロップしたら元に戻す');
   assert.equal(await page.read(`location.pathname`), '/settings');
 
   await click(await center(`document.querySelector('.editor .slot .remove')`));

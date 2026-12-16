@@ -424,7 +424,8 @@ function createImageSlot(key, label, getPerson) {
     onclick: () => editPerson(getPerson(), { [key]: '' }),
   }, icon('x'));
   // 画像のファイルを枠にドロップしても登録できる
-  const box = element('label', {}, view, file);
+  const hint = element('span', { className: 'drop-hint' }, icon('upload'), element('span', { text: 'ここにドロップ' }));
+  const box = element('label', {}, view, file, hint);
   const hasFiles = (e) => e.dataTransfer?.types.includes('Files');
   box.addEventListener('dragover', (e) => {
     if (!hasFiles(e)) return;
@@ -432,7 +433,10 @@ function createImageSlot(key, label, getPerson) {
     e.dataTransfer.dropEffect = 'copy';
     box.classList.add('dropping');
   });
-  box.addEventListener('dragleave', () => box.classList.remove('dropping'));
+  // 枠の中の画像などへ移っただけのときは、枠から出たことにしない
+  box.addEventListener('dragleave', (e) => {
+    if (!box.contains(e.relatedTarget)) box.classList.remove('dropping');
+  });
   box.addEventListener('drop', (e) => {
     box.classList.remove('dropping');
     if (!hasFiles(e)) return;
@@ -1193,6 +1197,21 @@ for (const type of ['dragover', 'drop']) {
     if (e.dataTransfer?.types.includes('Files') && !e.defaultPrevented) e.preventDefault();
   });
 }
+
+// ファイルをページの上にドラッグしている間だけ、画像の枠を目立たせる。
+// dragover はカーソルが止まっていても続けて届くので、途切れたらページの外へ出たか、ドラッグをやめたとみなす
+let draggingTimer = 0;
+const endDragging = () => {
+  clearTimeout(draggingTimer);
+  document.documentElement.classList.remove('dragging-files');
+};
+addEventListener('dragover', (e) => {
+  if (!e.dataTransfer?.types.includes('Files')) return;
+  document.documentElement.classList.add('dragging-files');
+  clearTimeout(draggingTimer);
+  draggingTimer = setTimeout(endDragging, 300);
+});
+addEventListener('drop', endDragging);
 
 events.onmessage = (e) => {
   const next = JSON.parse(e.data);
