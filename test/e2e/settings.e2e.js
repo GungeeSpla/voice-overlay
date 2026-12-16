@@ -701,13 +701,17 @@ test('縁取りの太さと光の大きさを変えられ、ユーザーごと�
   await click(await center(img, true));
   await until(() => page.read(`document.querySelector('.editor-head')?.textContent === 'りんご'`), '編集欄が開く');
   const color = `document.querySelector('.editor [aria-label="縁取り・光の色"]')`;
+  const code = () => page.read(`${color}.parentElement.querySelector('.code').textContent`);
   assert.equal(await page.read(`${color}.value`), '#3ba53b'); // 決めていなければデザインの色
+  assert.equal(await code(), 'デザインの色');
   assert.equal(await page.read(`[...document.querySelectorAll('.editor button')].find((b) => b.textContent === 'デザインの色に戻す').hidden`), true);
   await page.read(`(() => { const input = ${color}; input.value = '#ff8800'; input.dispatchEvent(new Event('input', { bubbles: true })); })()`);
   await until(async () => (await style('boxShadow')).startsWith('rgb(255, 136, 0)'), 'その人だけ色が変わる');
+  assert.equal(await code(), '#FF8800');
   assert.match(await page.read(`getComputedStyle(${PREVIEW_ROW('みかん')}.querySelector('img')).filter`), /rgb\(59, 165, 59\)/);
   await click(await center(`[...document.querySelectorAll('.editor button')].find((b) => b.textContent === 'デザインの色に戻す')`));
   await until(async () => (await style('boxShadow')).startsWith('rgb(59, 165, 59)'), 'デザインの色に戻る');
+  await until(async () => (await code()) === 'デザインの色', '「デザインの色」と出る');
   assert.equal(await page.read(`${li}.hasAttribute('style')`), false);
   await click(await center(`document.querySelector('.editor [aria-label="閉じる"]')`));
 

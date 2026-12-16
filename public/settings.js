@@ -502,15 +502,16 @@ function createEditor(id) {
   // 縁取り・光・波紋の色。決めていない人は、デザインの色を使う
   const swatch = element('span', { className: 'swatch' });
   const code = element('span', { className: 'code' });
-  const showColor = (value) => {
+  // 決めていない人は、色コードの代わりに「デザインの色」と出し、決めた色と見分けられるようにする
+  const showColor = (value, own) => {
     swatch.style.background = value;
-    code.textContent = value.toUpperCase();
+    code.textContent = own ? value.toUpperCase() : 'デザインの色';
   };
   const color = element('input', {
     type: 'color',
     ariaLabel: '縁取り・光の色',
     oninput: () => {
-      showColor(color.value);
+      showColor(color.value, true);
       editPerson(person, { outlineColor: color.value });
     },
   });
@@ -557,7 +558,7 @@ function createEditor(id) {
     const look = state.look;
     colorLabel.hidden = colorField.hidden = !(look.enabled && (look.outline || look.glow || look.motion === 'ripple'));
     if (document.activeElement !== color) color.value = person.outlineColor || look.outlineColor;
-    showColor(color.value);
+    showColor(color.value, document.activeElement === color || !!person.outlineColor);
     colorReset.hidden = !person.outlineColor;
     left.disabled = index() === 0;
     right.disabled = index() === groupOf(person).length - 1;
