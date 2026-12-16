@@ -406,22 +406,41 @@ function createImageSlot(key, label, getPerson) {
     accept: 'image/png,image/jpeg,image/gif,image/webp',
     ariaLabel: `${label}の画像`,
   });
-  file.onchange = async () => {
-    const [image] = file.files;
-    file.value = '';
-    if (!image) return;
+  const upload = async (image) => {
     const response = await fetch('/api/image', { method: 'POST', body: image }).catch(() => null);
     $('imageError').textContent = response?.ok
       ? ''
       : '画像を登録できませんでした。20MB以下のPNG・JPEG・GIF・WebPを選択してください。';
     if (response?.ok) editPerson(getPerson(), { [key]: await response.text() });
   };
+  file.onchange = () => {
+    const [image] = file.files;
+    file.value = '';
+    if (image) upload(image);
+  };
   const remove = element('button', {
     className: 'remove',
     ariaLabel: `${label}の画像を削除`,
     onclick: () => editPerson(getPerson(), { [key]: '' }),
   }, icon('x'));
-  const root = element('div', { className: 'slot' }, element('label', {}, view, file), remove, label);
+  // 画像のファイルを枠にドロップしても登録できる
+  const box = element('label', {}, view, file);
+  const hasFiles = (e) => e.dataTransfer?.types.includes('Files');
+  box.addEventListener('dragover', (e) => {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'copy';
+    box.classList.add('dropping');
+  });
+  box.addEventListener('dragleave', () => box.classList.remove('dropping'));
+  box.addEventListener('drop', (e) => {
+    box.classList.remove('dropping');
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    const [image] = e.dataTransfer.files;
+    if (image) upload(image);
+  });
+  const root = element('div', { className: 'slot' }, box, remove, label);
   return { root, update() {
     const image = getPerson()[key];
     if (view.dataset.image !== image) {
@@ -1166,6 +1185,13 @@ function openAdded() {
   const id = addedId;
   addedId = null;
   openEditor(id);
+}
+
+// 画像の枠の外にファイルを落としたときに、ブラウザがそのファイルを開いて設定画面から離れないようにする
+for (const type of ['dragover', 'drop']) {
+  addEventListener(type, (e) => {
+    if (e.dataTransfer?.types.includes('Files') && !e.defaultPrevented) e.preventDefault();
+  });
 }
 
 events.onmessage = (e) => {

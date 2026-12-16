@@ -684,6 +684,27 @@ test('名前のフォントを、PCのフォントから見本を見ながら選
   await click(await center(`document.querySelector('#tab-people')`));
 });
 
+test('画像のファイルを枠にドロップして登録できる', { skip }, async () => {
+  const SLOT = `document.querySelector('.editor .slot label')`;
+  await page.read(`scrollTo(0, 0)`);
+  await click(await center(`${CARD('りんご')}.querySelector('.open')`));
+  await until(() => page.read(`Boolean(${SLOT})`), '編集欄が開く');
+  await page.read(`${SLOT}.scrollIntoView({ block: 'center' })`);
+  const [x, y] = await center(SLOT);
+  const data = { items: [], files: [path.resolve('public/tray.png')], dragOperationsMask: 1 };
+  for (const type of ['dragEnter', 'dragOver']) await page.send('Input.dispatchDragEvent', { type, x, y, data });
+  assert.equal(await page.read(`${SLOT}.classList.contains('dropping')`), true, 'ドロップできる枠が目立つ');
+  await page.send('Input.dispatchDragEvent', { type: 'drop', x, y, data });
+  await until(() => page.read(`Boolean(${SLOT}.querySelector('img[src^="/images/"]'))`), '画像が登録される');
+  assert.equal(await page.read(`${SLOT}.classList.contains('dropping')`), false);
+  assert.equal(await page.read(`location.pathname`), '/settings');
+
+  await click(await center(`document.querySelector('.editor .slot .remove')`));
+  await until(() => page.read(`!${SLOT}.querySelector('img')`), '画像を消す');
+  await click(await center(`document.querySelector('.editor [aria-label="閉じる"]')`));
+  await page.read(`scrollTo(0, 0)`);
+});
+
 test('ページで例外が起きていない', { skip }, () => {
   assert.deepEqual(page.errors, []);
 });

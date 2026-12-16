@@ -176,7 +176,8 @@
   .slots { display: flex; flex-wrap: wrap; gap: 12px; }
   .slot { position: relative; width: 92px; text-align: center; font-size: 12px; }
   .slot label { display: grid; place-items: center; width: 92px; height: 92px; margin-bottom: 4px; border: 1px dashed var(--sub); border-radius: 12px; color: var(--sub); overflow: hidden; }
-  .slot label:hover { border-color: var(--accent); color: var(--accent); }
+  .slot label:hover, .slot label.dropping { border-color: var(--accent); color: var(--accent); }
+  .slot label.dropping { background: var(--accent-soft); }
   .slot label:has(img) { border: 1px solid var(--line); }
   .slot img { display: block; width: 90px; height: 90px; object-fit: contain; }
   .slot .remove { position: absolute; top: -8px; right: -8px; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: var(--panel); }
