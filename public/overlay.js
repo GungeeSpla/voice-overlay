@@ -157,6 +157,47 @@ function holdSpeaking(members, look) {
   return held;
 }
 
+// 口パク。口を開ける・閉じるの1回の長さは MOUTH_MS。区切りは人ごとに話し始めた時刻から数える。
+// 全員で同じ区切りを使うと、話し始めや話し終わりが区切りの直前のとき、開けた口や閉じた口が一瞬だけ見えてしまう。
+// 話し終えても、口を開けていればその1回を、続けて口を閉じる1回も最後まで続ける。その間にまた話し始めたら、同じ区切りのまま続ける。
+// ミュートしたときはすぐ閉じる
+const MOUTH_MS = 160;
+const mouths = new Map(); // id → { started: 口を動かし始めた時刻, stopped: 話し終えた時刻 (話している間は null) }
+let mouthTimer = null;
+function moveMouths(members, look) {
+  clearTimeout(mouthTimer);
+  if (!look?.lipSync) {
+    mouths.clear();
+    return members;
+  }
+  const now = performance.now();
+  const ids = new Set(members.map((member) => member.id));
+  for (const id of mouths.keys()) if (!ids.has(id)) mouths.delete(id);
+  let next = Infinity;
+  const moved = members.map((member) => {
+    const muted = member.mute || member.self_mute || member.deaf || member.self_deaf;
+    let mouth = mouths.get(member.id);
+    if (muted || (!mouth && !member.speaking)) {
+      mouths.delete(member.id);
+      return member;
+    }
+    if (!mouth) mouths.set(member.id, mouth = { started: now, stopped: null });
+    if (member.speaking) mouth.stopped = null;
+    else mouth.stopped ??= now;
+    const step = Math.floor((now - mouth.started) / MOUTH_MS);
+    const mouthOpen = step % 2 === 0;
+    // 話し終えたあとに口を開ける回が来たら、そこで止める。閉じる回は、また話し始めたときのために最後まで続ける
+    if (mouthOpen && mouth.stopped !== null && mouth.started + step * MOUTH_MS > mouth.stopped) {
+      mouths.delete(member.id);
+      return member;
+    }
+    next = Math.min(next, mouth.started + (step + 1) * MOUTH_MS);
+    return { ...member, mouthOpen };
+  });
+  if (next < Infinity) mouthTimer = setTimeout(update, next - now + 1); // 次の区切りで描き直す
+  return moved;
+}
+
 // 1往復ごとに元の位置へ戻る動き。話し終えても、今の1往復が終わるまでは続ける
 const LOOPING = new Set(['blink', 'bounce', 'sway', 'ripple']);
 
@@ -183,8 +224,6 @@ function createRow() {
 // 発話のたびに読み込みを待たないよう、登録された画像は先に読んでおく
 const preloaded = new Map();
 
-let mouthOpen = true; // 口パクの今の状態
-
 /** 登録された画像があればそれを、なければ Discord のアイコンを返す */
 function imageUrl(member, look) {
   if (!member.images) return avatarUrl(member);
@@ -193,7 +232,7 @@ function imageUrl(member, look) {
     if (name && !preloaded.has(name)) preloaded.set(name, Object.assign(new Image(), { src: `/images/${name}` }));
   }
   const isMuted = member.mute || member.self_mute || member.deaf || member.self_deaf;
-  const showSpeaking = member.speaking && (mouthOpen || !look?.lipSync);
+  const showSpeaking = look?.lipSync ? member.mouthOpen : member.speaking;
   const name = (isMuted && muted) || (showSpeaking && speaking) || idle;
   return name ? `/images/${name}` : avatarUrl(member);
 }
@@ -458,7 +497,7 @@ function render({ members: received, look }) {
     puffLast = 0;
     puffFrame = requestAnimationFrame(puffStep);
   }
-  const members = holdSpeaking(received, look);
+  const members = moveMouths(holdSpeaking(received, look), look);
   const speakingOnly = options.limit_speaking || look?.visible === 'speaking';
   const latest = latestSpeaker(members);
   const shown = members
@@ -654,12 +693,6 @@ function dragInPreview() {
     addEventListener('pointercancel', end);
   });
 }
-
-setInterval(() => {
-  if (!state.look?.lipSync) return;
-  mouthOpen = !mouthOpen;
-  update();
-}, 160);
 
 let loadedVersion = null;
 const events = new EventSource('/events');
