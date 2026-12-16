@@ -1,3 +1,6 @@
 node_modules/
 dist/
 build/
+
+# 説明書の撮影に使う素材。再配布できないものがあるので入れない (tools/dev/demo.js --samples)
+tools/dev/samples/

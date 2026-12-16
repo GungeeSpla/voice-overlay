@@ -3,6 +3,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createApp } from '../../src/app.js';
+import { Images } from '../../src/images.js';
+import { Settings } from '../../src/settings.js';
 import { FakeDiscord, person } from '../../test/fake-discord.js';
 
 const pipePath = `\\\\?\\pipe\\voice-overlay-demo-${process.pid}`;
@@ -26,10 +28,32 @@ const discord = new FakeDiscord({
 discord.selected = '1';
 await discord.listen();
 
+const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'voice-overlay-demo-'));
+const samples = process.argv.find((arg) => arg.startsWith('--samples'));
+if (samples) addSamples(dataDir, samples === '--samples=standing');
+
+/**
+ * --samples: 説明書の撮影用に、tools/dev/samples/ の画像を登録しておく。--samples=standing では全員を立ち絵にする。
+ * 素材は再配布できないものがあるのでリポジトリに入れていない。出典は README の備考を参照
+ */
+function addSamples(dir, standing) {
+  const folder = path.join(import.meta.dirname, 'samples');
+  const images = new Images(path.join(dir, 'images'));
+  const settings = new Settings(dir);
+  const image = (file) => images.save(fs.readFileSync(path.join(folder, file)));
+  settings.updatePerson('200000000000000001', '配信者', { idle: image(standing ? 'streamer_standing.png' : 'streamer.png') });
+  settings.updatePerson('200000012600000004', 'りんご', { idle: image(standing ? 'ringo_standing.png' : 'ringo.png') });
+  settings.updatePerson('200000008400000003', 'みかん', {
+    name: 'ずんだもん',
+    idle: image('mikan_idle.png'),
+    speaking: image('mikan_speaking.png'),
+  });
+}
+
 const app = createApp({
-  dataDir: fs.mkdtempSync(path.join(os.tmpdir(), 'voice-overlay-demo-')),
+  dataDir,
   pipePaths: [pipePath],
-  builtinClientId: process.argv[2] === '--no-client-id' ? '' : '100000000000000000',
+  builtinClientId: process.argv.includes('--no-client-id') ? '' : '100000000000000000',
   autostart: { enabled: false, async set(value) { this.enabled = value; } },
   openFolder: (dir) => console.log(`フォルダを開く: ${dir}`), // 見本では開かない
   // どの PC でも同じになるように、Windows に入っているフォントと、入っていないフォントを返す
