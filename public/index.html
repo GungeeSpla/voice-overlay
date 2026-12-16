@@ -76,12 +76,13 @@ body { background-color: initial; font-family: var(--font-primary), sans-serif; 
 :where(.vo_shape_standing .vo_has_image) .Voice_avatar__htiqH { border-radius: 0; height: var(--vo-size); object-fit: contain; width: auto; }
 
 /* 立ち絵の輪郭にも沿うように、枠線ではなく影で縁取る */
-:where(.vo_outline.vo_shape_standing .vo_has_image) { --vo-outline-filter: drop-shadow(var(--vo-line) 0 0 var(--vo-outline)) drop-shadow(calc(0px - var(--vo-line)) 0 0 var(--vo-outline)) drop-shadow(0 var(--vo-line) 0 var(--vo-outline)) drop-shadow(0 calc(0px - var(--vo-line)) 0 var(--vo-outline)); }
-:where(.vo_glow) { --vo-glow-filter: drop-shadow(0 0 var(--vo-glow-size) var(--vo-outline)) drop-shadow(0 0 var(--vo-glow-size) var(--vo-outline)); --vo-glow-size: clamp(calc(5px * var(--vo-scale)), calc(var(--vo-size) * .08), calc(16px * var(--vo-scale))); }
+:where(.vo_outline.vo_shape_standing .vo_has_image) { --vo-outline-filter: drop-shadow(var(--vo-outline-width) 0 0 var(--vo-outline)) drop-shadow(calc(0px - var(--vo-outline-width)) 0 0 var(--vo-outline)) drop-shadow(0 var(--vo-outline-width) 0 var(--vo-outline)) drop-shadow(0 calc(0px - var(--vo-outline-width)) 0 var(--vo-outline)); }
+/* 光の広がりはアイコンの大きさから決め、設定の「光の大きさ」(--vo-glow-scale) を掛ける */
+:where(.vo_glow) { --vo-glow-filter: drop-shadow(0 0 var(--vo-glow-size) var(--vo-outline)) drop-shadow(0 0 var(--vo-glow-size) var(--vo-outline)); --vo-glow-size: calc(clamp(calc(5px * var(--vo-scale)), calc(var(--vo-size) * .08), calc(16px * var(--vo-scale))) * var(--vo-glow-scale, 1)); }
 :where(.vo_glow) .Voice_avatar__htiqH { transition: filter .2s; }
 :where(.vo_outline .wrapper_speaking, .vo_glow .wrapper_speaking) .Voice_avatar__htiqH { filter: var(--vo-outline-filter,) var(--vo-glow-filter,); }
 /* 影を上下左右にずらす縁取りは、斜めが太くなって丸が四角っぽく見える。輪郭に沿う必要がない形は、枠の形どおりの線で縁取る */
-:where(.vo_outline .wrapper_speaking:not(.vo_shape_standing .vo_has_image)) .Voice_avatar__htiqH { --vo-outline-shadow: 0 0 0 var(--vo-line) var(--vo-outline); box-shadow: var(--vo-outline-shadow); }
+:where(.vo_outline .wrapper_speaking:not(.vo_shape_standing .vo_has_image)) .Voice_avatar__htiqH { --vo-outline-shadow: 0 0 0 var(--vo-outline-width) var(--vo-outline); box-shadow: var(--vo-outline-shadow); }
 :where(.vo_silent_dim li:not(.wrapper_speaking)) .Voice_avatar__htiqH { filter: brightness(50%); }
 :where(.vo_silent_translucent li:not(.wrapper_speaking)) { opacity: .4; }
 :where(.vo_motion_blink .vo_moving) .Voice_avatar__htiqH { animation: vo-blink var(--vo-speed) ease-in-out infinite; }

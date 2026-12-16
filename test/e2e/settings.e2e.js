@@ -666,6 +666,61 @@ test('ゆらゆら・もこもこ・波紋は話している間だけ動き、�
   await click(await center(`document.querySelector('#tab-people')`));
 });
 
+test('縁取りの太さと光の大きさを変えられ、ユーザーごとに縁取り・光の色を決められる', { skip }, async () => {
+  const mode = (text) => `[...document.querySelectorAll('#lookMode label')].find((l) => l.textContent === ${JSON.stringify(text)})`;
+  const li = PREVIEW_ROW('りんご');
+  const img = `${li}.querySelector('img')`;
+  const style = (property) => page.read(`getComputedStyle(${img}).${property}`);
+  const type = async (label, text) => {
+    // 切り替えた直後に出る欄もあるので、出るのを待つ
+    await until(() => page.read(`!!document.querySelector('[aria-label="${label}"]')?.offsetParent`), `${label}が出る`);
+    await click(await center(`document.querySelector('[aria-label="${label}"]')`));
+    await key('a', 'KeyA', 65, 2); // Ctrl+A
+    await page.send('Input.insertText', { text });
+    await key('Tab', 'Tab', 9); // 欄から離れると確定する
+  };
+  const choose = async (text) => {
+    await click(await center(img, true), 'right');
+    await until(menuItems, 'メニューが開く');
+    await click(await center(MENU_ITEM(text)));
+  };
+  await click(await center(`document.querySelector('#tab-design')`));
+  await click(await center(mode('カスタマイズ')));
+  await until(() => page.read(`!document.querySelector('#lookFields').hidden`), 'カスタマイズの項目が出る');
+  await choose('話している');
+
+  // 縁取りの太さ
+  await type('縁取りの太さの値', '6');
+  await until(async () => (await style('boxShadow')).endsWith('0px 0px 0px 6px'), '縁取りが太くなる');
+  // 光の大きさ: 大きさ56pxのアイコンの光は5px。2倍で10px
+  await click(await center(`[...document.querySelectorAll('#lookFields .switch')].find((l) => l.textContent === '光らせる')`));
+  await type('光の大きさの値', '2');
+  await until(async () => (await style('filter')).includes(' 10px)'), '光が広がる');
+
+  // ユーザーごとの色。色の選択画面はブラウザのものなので、選んだときと同じように値を入れて知らせる
+  await click(await center(img, true));
+  await until(() => page.read(`document.querySelector('.editor-head')?.textContent === 'りんご'`), '編集欄が開く');
+  const color = `document.querySelector('.editor [aria-label="縁取り・光の色"]')`;
+  assert.equal(await page.read(`${color}.value`), '#3ba53b'); // 決めていなければデザインの色
+  assert.equal(await page.read(`[...document.querySelectorAll('.editor button')].find((b) => b.textContent === 'デザインの色に戻す').hidden`), true);
+  await page.read(`(() => { const input = ${color}; input.value = '#ff8800'; input.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+  await until(async () => (await style('boxShadow')).startsWith('rgb(255, 136, 0)'), 'その人だけ色が変わる');
+  assert.match(await page.read(`getComputedStyle(${PREVIEW_ROW('みかん')}.querySelector('img')).filter`), /rgb\(59, 165, 59\)/);
+  await click(await center(`[...document.querySelectorAll('.editor button')].find((b) => b.textContent === 'デザインの色に戻す')`));
+  await until(async () => (await style('boxShadow')).startsWith('rgb(59, 165, 59)'), 'デザインの色に戻る');
+  assert.equal(await page.read(`${li}.hasAttribute('style')`), false);
+  await click(await center(`document.querySelector('.editor [aria-label="閉じる"]')`));
+
+  // 後片付け
+  await click(await center(`document.querySelector('#tab-design')`));
+  await type('光の大きさの値', '1');
+  await click(await center(`[...document.querySelectorAll('#lookFields .switch')].find((l) => l.textContent === '光らせる')`));
+  await type('縁取りの太さの値', '2');
+  await choose('固定しない');
+  await click(await center(mode('標準')));
+  await click(await center(`document.querySelector('#tab-people')`));
+});
+
 test('名前をアイコンの中や縁に重ねられる', { skip }, async () => {
   const mode = (text) => `[...document.querySelectorAll('#lookMode label')].find((l) => l.textContent === ${JSON.stringify(text)})`;
   const place = (text) => `[...document.querySelectorAll('#lookFields label')].find((l) => l.textContent.trim() === ${JSON.stringify(text)})`;

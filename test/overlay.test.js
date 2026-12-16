@@ -256,8 +256,8 @@ test('StreamKit と同じ材料をページに渡す', async (t) => {
   app.start();
   await until(() => overlay.data?.members.length === 2);
   assert.deepEqual(overlay.data.members, [
-    { id: ID(51), name: 'me', images: null, order: null, avatar: 'abc', discriminator: '7', owner: true, speaking: false, mute: false, deaf: false, self_mute: false, self_deaf: false },
-    { id: ID(1), name: 'いぬ', images: null, order: null, avatar: null, discriminator: '0', owner: false, speaking: false, mute: true, deaf: false, self_mute: false, self_deaf: true },
+    { id: ID(51), name: 'me', images: null, outlineColor: '', order: null, avatar: 'abc', discriminator: '7', owner: true, speaking: false, mute: false, deaf: false, self_mute: false, self_deaf: false },
+    { id: ID(1), name: 'いぬ', images: null, outlineColor: '', order: null, avatar: null, discriminator: '0', owner: false, speaking: false, mute: true, deaf: false, self_mute: false, self_deaf: true },
   ]);
   assert.equal(await request('GET', '/?text_size=20&hide_names=true'), 200);
   assert.equal(await request('GET', '/icon.png'), 200);
@@ -351,6 +351,9 @@ test('人ごとの名前・画像・順番を変えられる', async (t) => {
   await until(() => !overlay.data.presets['横 用']);
   for (const key of ['glow', 'imageFade', 'enterFade', 'muteIcon']) assert.equal(await post('/api/look', { [key]: 'on' }), 400);
   assert.equal(await post('/api/look', { outlineColor: 'red;}' }), 400);
+  assert.equal(await post('/api/look', { outlineWidth: 20 }), 400);
+  assert.equal(await post('/api/look', { glowSize: 5 }), 400);
+  assert.equal(await post('/api/look', { outlineWidth: 4, glowSize: 1.5 }), 204);
   assert.equal(await post('/api/look', { motion: 'spin' }), 400);
   assert.equal(await post('/api/look', { motion: 'zoom' }), 204);
   assert.equal(await post('/api/look', { motion: 'zoomIn' }), 204);
@@ -368,6 +371,14 @@ test('人ごとの名前・画像・順番を変えられる', async (t) => {
   await post('/api/look', { enabled: true, shape: 'standing', size: 400 });
   await until(() => overlay.data.look?.size === 400);
   assert.equal(overlay.data.look.direction, 'column');
+
+  // 人ごとの縁取り・光の色。空ならデザインの色を使う
+  assert.equal(await edit(2, { outlineColor: 'red;}' }), 400);
+  assert.equal(await edit(2, { outlineColor: '#ff8800' }), 204);
+  await until(() => member(2).outlineColor === '#ff8800');
+  assert.equal(settings.data.people.find((p) => p.id === ID(2)).outlineColor, '#ff8800');
+  assert.equal(await edit(2, { outlineColor: '' }), 204);
+  await until(() => member(2).outlineColor === '');
 
   // 初期状態に戻した人は記録に残さない。使わなくなった画像は次の起動で消える
   await move(1, null);

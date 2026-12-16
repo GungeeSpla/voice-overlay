@@ -427,6 +427,13 @@ function updateRow(row, member, look) {
   if (look?.imageFade && !look.lipSync && img.complete && img.hasAttribute('src') && img.getAttribute('src') !== src) fadeImage(row);
   setAttribute(img, 'src', src);
   setAttribute(img, 'alt', '');
+  // ユーザーごとの縁取り・光の色。標準の見た目では StreamKit と同じにするため付けない
+  if (look && member.outlineColor) li.style.setProperty('--vo-outline', member.outlineColor);
+  else li.style.removeProperty('--vo-outline');
+  if (!li.style.length && li.hasAttribute('style')) {
+    li.getAttribute('style'); // Chromium では、先に読まないと空の style が残る
+    li.removeAttribute('style');
+  }
   updateMuteIcon(row, member, look);
   updateNameRing(row, member, look);
   if (!name) return;
@@ -468,6 +475,8 @@ function applyLook(look) {
     size: `${look.size * look.scale}px`,
     gap: `${look.gap * look.scale}px`,
     outline: look.outlineColor,
+    'outline-width': `${look.outlineWidth * look.scale}px`,
+    'glow-scale': look.glowSize,
     speed: `${look.speed}s`,
     'name-color': look.nameColor,
     'name-back': rgba(look.nameBackColor, look.nameBackOpacity / 100),

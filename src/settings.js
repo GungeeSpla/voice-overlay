@@ -31,6 +31,7 @@ const PERSON_VALIDATORS = {
   idle: isImage, // 空なら Discord のアイコン
   speaking: isImage, // 空なら idle と同じ
   muted: isImage,
+  outlineColor: (v) => v === '' || (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v)), // 空ならデザインの色
   speakFor: (v) => v === '' || isId(v), // 読み上げ bot などが話している間、このユーザー ID の人を話していることにする
   added: (v) => typeof v === 'boolean', // ユーザー ID で追加した人。何も設定していなくても、通話にいないときの一覧に残す
 };

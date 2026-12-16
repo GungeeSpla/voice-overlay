@@ -41,6 +41,7 @@ function overlayMembers(sessions, settings) {
       id: user.id,
       name: settings.people[user.id]?.name || nick || user.username,
       images: imagesOf(settings.people[user.id]),
+      outlineColor: settings.people[user.id]?.outlineColor || '',
       order: orderOf(settings, user.id),
       avatar: user.avatar,
       discriminator: user.discriminator,
@@ -87,8 +88,8 @@ export function settingsState(sessions, settings) {
       .map((server) => ({ ...server, allowed: settings.allowedServers.includes(server.id) })),
     people: [...people]
       .map(([id, person]) => {
-        const { hidden = false, name = '', idle = '', speaking = '', muted = '', speakFor = '' } = settings.people[id] ?? {};
-        return { id, ...person, hidden, name, idle, speaking, muted, speakFor, order: orderOf(settings, id) };
+        const { hidden = false, name = '', idle = '', speaking = '', muted = '', speakFor = '', outlineColor = '' } = settings.people[id] ?? {};
+        return { id, ...person, hidden, name, idle, speaking, muted, speakFor, outlineColor, order: orderOf(settings, id) };
       })
       // 順番を決めた人、通話にいる人、そのほかの順。どちらも決めていなければ差が NaN になり、次の条件へ進む
       .sort((a, b) =>

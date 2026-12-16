@@ -10,8 +10,10 @@ export const DEFAULT_LOOK = {
   gap: 8,
   scale: 1, // 全体の倍率。大きさ・間隔・文字・縁取りなどをまとめて変える
   outline: true, // 話している人の縁取り
-  outlineColor: '#3ba53b',
+  outlineColor: '#3ba53b', // ユーザーごとに変えることもできる (people の outlineColor)
+  outlineWidth: 2, // 縁取りの太さ (px)。全体の倍率も掛かる
   glow: false, // 話している人を outlineColor で光らせる
+  glowSize: 1, // 光の広がり。アイコンの大きさから決めた広がりに掛ける倍率
   motion: 'none', // 話している人の動き: none | blink | bounce | sway (ゆらゆら) | puff (もこもこ) | ripple (波紋) | zoomIn (ズーム) | zoom (乱ズーム。値は v0.21 で入れたときのまま)
   speed: 0.6, // 動きの1往復にかかる秒数
   speakHold: 0.3, // 話し終えてから、話していることにしておく秒数。言葉の切れ目で表示が途切れないようにする
@@ -52,7 +54,9 @@ export const LOOK_VALIDATORS = {
   scale: range(0.5, 3),
   outline: isBoolean,
   outlineColor: isColor,
+  outlineWidth: range(1, 10),
   glow: isBoolean,
+  glowSize: range(0.5, 3),
   motion: oneOf('none', 'blink', 'bounce', 'sway', 'puff', 'ripple', 'zoomIn', 'zoom'),
   speed: range(0.2, 3),
   speakHold: range(0, 2),

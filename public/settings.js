@@ -499,6 +499,24 @@ function createEditor(id) {
   const speakFor = element('select', { ariaLabel: '発話の連動', onchange: () => editPerson(person, { speakFor: speakFor.value }) });
   const shown = element('input', { type: 'checkbox', onchange: () => editPerson(person, { hidden: !shown.checked }) });
   const speakHint = element('p', { className: 'sub hint' });
+  // 縁取り・光・波紋の色。決めていない人は、デザインの色を使う
+  const swatch = element('span', { className: 'swatch' });
+  const code = element('span', { className: 'code' });
+  const showColor = (value) => {
+    swatch.style.background = value;
+    code.textContent = value.toUpperCase();
+  };
+  const color = element('input', {
+    type: 'color',
+    ariaLabel: '縁取り・光の色',
+    oninput: () => {
+      showColor(color.value);
+      editPerson(person, { outlineColor: color.value });
+    },
+  });
+  const colorReset = element('button', { className: 'button', onclick: () => editPerson(person, { outlineColor: '' }) }, icon('undo-2'), 'デザインの色に戻す');
+  const colorLabel = element('span', { text: '縁取り・光の色' });
+  const colorField = element('div', { className: 'row' }, element('label', { className: 'color' }, color, swatch, code), colorReset);
   const copy = element('button', {
     className: 'button',
     onclick: () => copyText(copy, `${location.origin}/?only=${id}`),
@@ -511,6 +529,7 @@ function createEditor(id) {
       element('span', { text: '表示名' }), name,
       element('span', { text: '画像' }), element('div', { className: 'slots' }, ...slots.map((s) => s.root)),
       element('span', { text: '並び順' }), element('div', { className: 'row' }, left, right),
+      colorLabel, colorField,
       element('span', { text: '発話の連動' }), element('div', {},
         speakFor, speakHint),
       element('span', { text: '個別表示' }), element('div', {}, copy)));
@@ -534,6 +553,12 @@ function createEditor(id) {
       speakFor.replaceChildren(...choices.map(([value, text]) => element('option', { value, text })));
     }
     if (document.activeElement !== speakFor) speakFor.value = person.speakFor;
+    // 色を使うのは、カスタマイズで縁取り・光・波紋のどれかを使うときだけ
+    const look = state.look;
+    colorLabel.hidden = colorField.hidden = !(look.enabled && (look.outline || look.glow || look.motion === 'ripple'));
+    if (document.activeElement !== color) color.value = person.outlineColor || look.outlineColor;
+    showColor(color.value);
+    colorReset.hidden = !person.outlineColor;
     left.disabled = index() === 0;
     right.disabled = index() === groupOf(person).length - 1;
   } };
@@ -651,6 +676,8 @@ const LOOK_GROUPS = {
       // 波紋もこの色で描く
       { key: 'outlineColor', color: true, when: (look) => look.outline || look.glow || look.motion === 'ripple' },
     ]],
+    ['縁取りの太さ', [{ key: 'outlineWidth', min: 1, max: 10, unit: 'px' }], (look) => look.outline],
+    ['光の大きさ', [{ key: 'glowSize', min: 0.5, max: 3, step: 0.1, unit: '倍' }], (look) => look.glow],
     ['話し終わりの余韻', [{ key: 'speakHold', min: 0, max: 1, step: 0.1, unit: '秒' }], undefined, '話し終えてから、指定した時間は話している表示を続けます。言葉の切れ目で、縁取りや動きが途切れるのを防ぎます。'],
     // 口パクとフェードは同時に使えないので、1つの選択肢にする
     ['発話中の画像', [{
