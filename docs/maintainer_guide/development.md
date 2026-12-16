@@ -9,6 +9,7 @@ Node.js 24以上が必要です。
 | `npm run test:e2e` | 設定画面の操作（並べ替え、右クリックのメニュー、プリセット）をChromeでテストする（Chromeが必要。場所は`CHROME_PATH`でも指定できる） |
 | `node tools/dev/demo.js` | 擬似的なDiscordに接続した状態で起動する（画面の確認用） |
 | `node tools/dev/demo.js --samples` | 上に加えて、参加者にサンプルの画像を登録する。`--samples=standing`では全員を立ち絵にする（説明書の撮影用） |
+| `node tools/dev/screenshots.js` | 説明書の画像（`docs/user_guide/images/`）を撮り直す（Chromeと、「説明書の画像」に書いた素材が必要） |
 | `node tools/dev/compare.js <StreamKit OverlayのURL>` | 同じボイスチャットのHTML・CSS・画像をStreamKit Overlayと比較する（Chromeが必要） |
 | `npm run build` | `dist/voice-overlay.exe`を作成する |
 
@@ -47,7 +48,7 @@ Node.js 24以上が必要です。
 
 ## 説明書の画像
 
-`--samples`で使う画像は、再配布できない素材を含むため、リポジトリに入れていません。撮影する場合は、`tools/dev/samples/`に次のファイルを用意してください。
+`tools/dev/screenshots.js`で撮り直せます。撮影に使う画像は、再配布できない素材を含むため、リポジトリに入れていません。撮影する場合は、`tools/dev/samples/`に次のファイルを用意してください。
 
 | ファイル | 内容 |
 |---|---|
