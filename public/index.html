@@ -76,7 +76,7 @@ body { background-color: initial; font-family: var(--font-primary), sans-serif; 
 :where(.vo_glow) .Voice_avatar__htiqH { transition: filter .2s; }
 :where(.vo_outline .wrapper_speaking, .vo_glow .wrapper_speaking) .Voice_avatar__htiqH { filter: var(--vo-outline-filter,) var(--vo-glow-filter,); }
 /* 影を上下左右にずらす縁取りは、斜めが太くなって丸が四角っぽく見える。輪郭に沿う必要がない形は、枠の形どおりの線で縁取る */
-:where(.vo_outline .wrapper_speaking:not(.vo_shape_standing .vo_has_image)) .Voice_avatar__htiqH { box-shadow: 0 0 0 var(--vo-line) var(--vo-outline); }
+:where(.vo_outline .wrapper_speaking:not(.vo_shape_standing .vo_has_image)) .Voice_avatar__htiqH { --vo-outline-shadow: 0 0 0 var(--vo-line) var(--vo-outline); box-shadow: var(--vo-outline-shadow); }
 :where(.vo_silent_dim li:not(.wrapper_speaking)) .Voice_avatar__htiqH { filter: brightness(50%); }
 :where(.vo_silent_translucent li:not(.wrapper_speaking)) { opacity: .4; }
 :where(.vo_motion_blink .vo_moving) .Voice_avatar__htiqH { animation: vo-blink var(--vo-speed) ease-in-out infinite; }
@@ -95,15 +95,15 @@ body { background-color: initial; font-family: var(--font-primary), sans-serif; 
 /* もこもこ: 大きさと縦横の比率 (--vo-puff-x, --vo-puff-y) は overlay.js がなめらかに変える。立ち絵は足元を基準に膨らませる */
 :where(.vo_motion_puff) .Voice_avatar__htiqH { scale: var(--vo-puff-x, 1) var(--vo-puff-y, 1); }
 :where(.vo_motion_puff.vo_shape_standing) .Voice_avatar__htiqH { transform-origin: 50% 100%; }
-/* 波紋: 画像の形に沿った線 (outline) を縁取りの色で外へ広げ、薄くして消す。縁取り (box-shadow) とは別に描く。
-   立ち絵の画像は四角い線だと形に合わないので、輪郭の光を広げる */
-:where(.vo_motion_ripple) { --vo-ripple: clamp(calc(6px * var(--vo-scale)), calc(var(--vo-size) * .22), calc(40px * var(--vo-scale))); }
+/* 波紋: 画像の形のまま塗りつぶした円を、縁取りの色で外へ広げ、薄くして消す。縁取りも box-shadow なので、その下に重ねる。
+   立ち絵の画像は四角い形だと合わないので、輪郭の光を広げる */
+:where(.vo_motion_ripple) { --vo-ripple: clamp(calc(8px * var(--vo-scale)), calc(var(--vo-size) * .28), calc(48px * var(--vo-scale))); }
 :where(.vo_motion_ripple .vo_moving) .Voice_avatar__htiqH { animation: vo-ripple var(--vo-speed) ease-out infinite; }
 :where(.vo_motion_ripple.vo_shape_standing .vo_moving.vo_has_image) .Voice_avatar__htiqH { animation-name: vo-ripple-glow; }
 :where(.vo_motion_ripple .wrapper_speaking) .Voice_avatar__htiqH { --vo-ripple-filter: var(--vo-outline-filter,) var(--vo-glow-filter,); }
 @keyframes vo-ripple {
-  from { outline: calc(var(--vo-line) * 1.5) solid var(--vo-outline); outline-offset: 0; }
-  to { outline: calc(var(--vo-line) * 1.5) solid transparent; outline-offset: var(--vo-ripple); }
+  from { box-shadow: var(--vo-outline-shadow, 0 0 transparent), 0 0 0 0 color-mix(in srgb, var(--vo-outline) 70%, transparent); }
+  to { box-shadow: var(--vo-outline-shadow, 0 0 transparent), 0 0 0 var(--vo-ripple) transparent; }
 }
 @keyframes vo-ripple-glow {
   from { filter: var(--vo-ripple-filter,) drop-shadow(0 0 calc(2px * var(--vo-scale)) var(--vo-outline)); }

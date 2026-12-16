@@ -586,7 +586,8 @@ const FIGURES = {
     sway: '<rect x="12" y="8" width="16" height="24" rx="8" opacity=".3" transform="rotate(14 20 36)"/><rect x="12" y="8" width="16" height="24" rx="8" transform="rotate(-14 20 36)"/>',
     // もこもこは、横に膨らんだ形と縦に伸びた薄い形を重ねる
     puff: '<ellipse cx="20" cy="20" rx="10" ry="14" opacity=".3"/><ellipse cx="20" cy="22" rx="14" ry="11"/>',
-    ripple: `${person(20, 20, 9)}<circle cx="20" cy="20" r="13.5" fill="none" stroke="currentColor" stroke-width="2" opacity=".55"/><circle cx="20" cy="20" r="18" fill="none" stroke="currentColor" stroke-width="2" opacity=".25"/>`,
+    // 波紋は、広がっていく円を薄い色の重なりで描く
+    ripple: `<circle cx="20" cy="20" r="18" opacity=".15"/><circle cx="20" cy="20" r="14.5" opacity=".3"/>${person(20, 20, 10)}`,
     zoomIn: `${person(20, 20, 11)}<path d="M3 3h8L3 11zM37 3v8L29 3zM3 37v-8l8 8zM37 37h-8l8-8z" opacity=".4"/>`,
     // 乱ズームは、四隅の矢印の大きさをばらばらにする
     zoom: `${person(20, 20, 11)}<path d="M3 3h10L3 13zM37 3v5L32 3zM3 37v-7l7 7zM37 37h-11l11-11z" opacity=".4"/>`,
